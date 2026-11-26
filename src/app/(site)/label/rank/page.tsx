@@ -85,7 +85,8 @@ export default async function RankPage({
   const activeType = reqTypeId ? types.find((t) => t.typeId === reqTypeId) ?? null : null;
   const activeTypeId = activeType?.typeId ?? 0;
   const playlink = Number(settings.theme.playlink) === 1 ? 1 : 0;
-  const orderBy = [{ [tab.field]: "desc" as const }, { vodTime: "desc" as const }];
+  const globalOrderBy = [{ [tab.field]: "desc" as const }, { vodTime: "desc" as const }];
+  const categoryOrderBy = tab.key === "all" ? { vodHits: "desc" as const } : globalOrderBy;
 
   const columnTypes =
     activeTypeId === 0 ? pickColumnTypes(settings.theme.categoryHomeIds, types, 4) : [];
@@ -96,7 +97,7 @@ export default async function RankPage({
         activeTypeId > 0
           ? typeVodWhere(activeTypeId, parentHasChildren.has(activeTypeId))
           : { vodStatus: 1 },
-      orderBy,
+      orderBy: activeTypeId > 0 ? categoryOrderBy : globalOrderBy,
       take: 60,
       select: RANK_VOD_SELECT,
     }),
@@ -105,7 +106,7 @@ export default async function RankPage({
           columnTypes.map((cat) =>
             prisma.vod.findMany({
               where: typeVodWhere(cat.typeId, parentHasChildren.has(cat.typeId)),
-              orderBy,
+              orderBy: categoryOrderBy,
               take: 10,
               select: RANK_VOD_SELECT,
             }),

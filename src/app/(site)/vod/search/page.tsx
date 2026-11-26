@@ -91,7 +91,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const [rank, types] = await Promise.all([
     prisma.vod.findMany({
       where: { vodStatus: 1 },
-      orderBy: [{ vodHitsWeek: "desc" }, { vodHits: "desc" }],
+      orderBy: [{ vodHitsWeek: "desc" }, { vodTime: "desc" }],
       take: 10,
       select: VOD_RANK_SELECT,
     }),

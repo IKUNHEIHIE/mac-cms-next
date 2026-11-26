@@ -101,7 +101,7 @@ export default async function VodShowView({
     }),
     prisma.vod.findMany({
       where: hotWhere,
-      orderBy: [{ vodHitsWeek: "desc" }, { vodHits: "desc" }],
+      orderBy: type ? { vodHits: "desc" } : [{ vodHitsWeek: "desc" }, { vodTime: "desc" }],
       take: 12,
       select: cardSelect,
     }),

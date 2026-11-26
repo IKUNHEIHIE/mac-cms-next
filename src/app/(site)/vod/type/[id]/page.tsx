@@ -108,7 +108,7 @@ export default async function TypeChannelPage({
       if (validPrimary.length < slideNum) {
         const fallback = await prisma.vod.findMany({
           where: baseWhere,
-          orderBy: [{ vodHits: "desc" }, { vodTime: "desc" }],
+          orderBy: { vodHits: "desc" },
           take: slideNum * 2,
           select: VOD_BANNER_SELECT,
         });
@@ -125,7 +125,7 @@ export default async function TypeChannelPage({
       loadBanner(),
       prisma.vod.findMany({
         where: baseWhere,
-        orderBy: [{ vodHitsWeek: "desc" }, { vodHits: "desc" }],
+        orderBy: { vodHits: "desc" },
         take: 12,
         select: cardSelect,
       }),
@@ -290,7 +290,7 @@ export default async function TypeChannelPage({
     prisma.vod.count({ where: baseWhere }),
     prisma.vod.findMany({
       where: baseWhere,
-      orderBy: [{ vodHitsWeek: "desc" }, { vodHits: "desc" }],
+      orderBy: { vodHits: "desc" },
       take: 12,
       select: cardSelect,
     }),
