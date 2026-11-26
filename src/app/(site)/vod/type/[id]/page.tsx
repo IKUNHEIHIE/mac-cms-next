@@ -45,7 +45,7 @@ export async function generateMetadata({
   if (!typeId) return { title: "影视分类" };
 
   const type = await prisma.type.findUnique({ where: { typeId } });
-  if (!type || type.typeStatus !== 1) return { title: "影视分类" };
+  if (!type || type.typeStatus !== 1 || type.typeMid !== 1) return { title: "影视分类" };
 
   const seo = typeSeoFor(type.typeId, type.typeName);
   return {
@@ -67,7 +67,7 @@ export default async function TypeChannelPage({
   if (!typeId) notFound();
 
   const type = await prisma.type.findUnique({ where: { typeId } });
-  if (!type || type.typeStatus !== 1) notFound();
+  if (!type || type.typeStatus !== 1 || type.typeMid !== 1) notFound();
 
   const filterRedirect = buildTypeFilterRedirect(typeId, sp);
   if (filterRedirect) redirect(filterRedirect);

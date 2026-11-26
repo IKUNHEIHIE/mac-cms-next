@@ -6,6 +6,7 @@ import {
   buildShowTagHref,
   buildShowUrl,
   buildTypeFilterRedirect,
+  normalizeVodSearchParams,
   parsePlotEpisodes,
   parsePositiveId,
   resolveShowFilterOptions,
@@ -120,4 +121,40 @@ test("parsePlotEpisodes handles $$$ and newline separators cleanly", () => {
     { name: "第2集", detail: "暂无剧情介绍" },
   ]);
   assert.deepEqual(parsePlotEpisodes("", ""), []);
+});
+
+test("normalizeVodSearchParams safely collapses repeated array query params and empty values", () => {
+  assert.deepEqual(
+    normalizeVodSearchParams({
+      wd: ["  ", "流浪地球"],
+      class: ["科幻", "动作"],
+      area: ["中国大陆", "香港"],
+      year: ["2023", "2024"],
+      page: ["3", "4"],
+    }),
+    {
+      wd: "流浪地球",
+      klass: "科幻",
+      area: "中国大陆",
+      year: "2023",
+      page: 3,
+    },
+  );
+
+  assert.deepEqual(
+    normalizeVodSearchParams({
+      wd: ["", "   "],
+      class: "",
+      area: undefined,
+      year: "  ",
+      page: ["abc"],
+    }),
+    {
+      wd: "",
+      klass: undefined,
+      area: undefined,
+      year: undefined,
+      page: 1,
+    },
+  );
 });

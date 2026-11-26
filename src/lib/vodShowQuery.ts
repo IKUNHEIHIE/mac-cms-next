@@ -2,6 +2,14 @@ export type ShowFilterKey = "by" | "class" | "area" | "year" | "lang" | "letter"
 
 export type ShowSearchParams = Partial<Record<ShowFilterKey, string | string[] | undefined>>;
 
+export type VodSearchQuery = {
+  wd?: string | string[];
+  page?: string | string[];
+  class?: string | string[];
+  area?: string | string[];
+  year?: string | string[];
+};
+
 export type ShowFilterState = {
   by: "time" | "hits" | "score";
   class?: string;
@@ -295,4 +303,21 @@ export function parsePlotEpisodes(
     name: names[idx] || `第${idx + 1}集`,
     detail: details[idx] || "暂无剧情介绍",
   }));
+}
+
+/** Normalize raw `/vod/search` query params into safe scalar strings and positive page number. */
+export function normalizeVodSearchParams(sp: VodSearchQuery): {
+  wd: string;
+  klass: string | undefined;
+  area: string | undefined;
+  year: string | undefined;
+  page: number;
+} {
+  return {
+    wd: firstQueryValue(sp.wd),
+    klass: firstQueryValue(sp.class) || undefined,
+    area: firstQueryValue(sp.area) || undefined,
+    year: firstQueryValue(sp.year) || undefined,
+    page: parsePositiveId(firstQueryValue(sp.page)) ?? 1,
+  };
 }

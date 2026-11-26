@@ -11,13 +11,18 @@ import VodCard, { type VodCardData } from "@/components/site/VodCard";
 import { prisma } from "@/lib/db";
 import { fmtHits, stripTags, vodDetailLink, vodPlayLink, vodSubline } from "@/lib/maccms";
 import { searchVodIds } from "@/lib/searchIndex";
-import { getSiteContext, pageParam } from "@/lib/site";
+import { getSiteContext } from "@/lib/site";
 import { VOD_CARD_PLAY_SELECT, VOD_RANK_SELECT, vodCardSelect } from "@/lib/vodQuery";
-import { buildShowTagHref, splitVodTags } from "@/lib/vodShowQuery";
+import {
+  buildShowTagHref,
+  normalizeVodSearchParams,
+  splitVodTags,
+  type VodSearchQuery,
+} from "@/lib/vodShowQuery";
 
 export const dynamic = "force-dynamic";
 
-type Search = { wd?: string; page?: string; class?: string; area?: string; year?: string };
+type Search = VodSearchQuery;
 
 const SEARCH_RESULT_SELECT = {
   ...VOD_CARD_PLAY_SELECT,
@@ -37,21 +42,19 @@ export async function generateMetadata({
 }: {
   searchParams: Promise<Search>;
 }): Promise<Metadata> {
-  const { wd } = await searchParams;
-  const keyword = (wd || "").trim();
-  return { title: keyword ? `搜索 ${keyword}` : "影视搜索" };
+  const { wd } = normalizeVodSearchParams(await searchParams);
+  return { title: wd ? `搜索 ${wd}` : "影视搜索" };
 }
 
 export default async function SearchPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
-  const wd = (sp.wd || "").trim();
-  const page = pageParam(sp.page);
+  const { wd, klass, area, year, page } = normalizeVodSearchParams(sp);
   const size = 36;
   const { settings } = await getSiteContext();
   const { site, theme } = settings;
   const playlink = Number(theme.playlink) === 1 ? 1 : 0;
 
-  const queried = Boolean(wd || sp.class || sp.area || sp.year);
+  const queried = Boolean(wd || klass || area || year);
   let results: SearchResultVod[] = [];
   let latest: VodCardData[] = [];
   let total = 0;
@@ -59,9 +62,9 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   if (queried) {
     const found = await searchVodIds({
       wd,
-      klass: sp.class,
-      area: sp.area,
-      year: sp.year,
+      klass,
+      area,
+      year,
       skip: (page - 1) * size,
       take: size,
     });
@@ -102,7 +105,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     .map((s) => s.trim())
     .filter(Boolean)
     .slice(0, 10);
-  const queryLabel = wd || sp.class || sp.area || sp.year || "";
+  const queryLabel = wd || klass || area || year || "";
 
   return (
     <div className="mx-container space-y-6 py-5 sm:py-6">
@@ -363,7 +366,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
               page={page}
               pageCount={pageCount}
               basePath="/vod/search"
-              query={{ wd: wd || undefined, class: sp.class, area: sp.area, year: sp.year }}
+              query={{ wd: wd || undefined, class: klass, area, year }}
             />
           ) : null}
         </div>

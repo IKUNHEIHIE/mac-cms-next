@@ -19,7 +19,7 @@ export async function generateMetadata({
   if (!typeId) return { title: "片库筛选" };
 
   const type = await prisma.type.findUnique({ where: { typeId } });
-  if (!type || type.typeStatus !== 1) return { title: "片库筛选" };
+  if (!type || type.typeStatus !== 1 || type.typeMid !== 1) return { title: "片库筛选" };
 
   const seo = typeSeoFor(type.typeId, type.typeName);
   return {
@@ -41,7 +41,7 @@ export default async function VodShowPage({
   if (!typeId) notFound();
 
   const type = await prisma.type.findUnique({ where: { typeId } });
-  if (!type || type.typeStatus !== 1) notFound();
+  if (!type || type.typeStatus !== 1 || type.typeMid !== 1) notFound();
 
   return <VodShowView type={type} searchParams={sp} />;
 }
