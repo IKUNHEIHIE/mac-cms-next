@@ -156,7 +156,7 @@ function toBannerItem(v: BannerVodRow, playlink: number): BannerItem {
   return {
     id: v.vodId,
     name: v.vodName,
-    pic: (v.vodPicSlide || v.vodPic || "").trim(),
+    pic: (v.vodPic || v.vodPicSlide || "").trim(),
     sub: detailTail ? `[${statusTag}] ${detailTail}` : statusTag,
     link: vodLink(v, playlink),
     tag: v.vodClass?.split(/[,，/\s]+/).find(Boolean) || "热播",

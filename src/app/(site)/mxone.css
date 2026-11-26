@@ -158,4 +158,87 @@
   .mx-no-scrollbar::-webkit-scrollbar {
     display: none;
   }
+
+  .mx-deck-stage {
+    --mx-deck-x1: 68px;
+    --mx-deck-x2: 116px;
+  }
+
+  @media (min-width: 640px) {
+    .mx-deck-stage {
+      --mx-deck-x1: 128px;
+      --mx-deck-x2: 222px;
+    }
+  }
+
+  @media (min-width: 768px) {
+    .mx-deck-stage {
+      --mx-deck-x1: 156px;
+      --mx-deck-x2: 276px;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .mx-deck-stage {
+      --mx-deck-x1: 198px;
+      --mx-deck-x2: 358px;
+    }
+  }
+
+  .mx-deck-card {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform-origin: center center;
+    will-change: transform, opacity;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .mx-deck-card {
+      transition:
+        transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 320ms ease;
+    }
+  }
+
+  .mx-deck-card[data-slot="0"] {
+    transform: translate3d(-50%, -50%, 0) scale(1);
+    opacity: 1;
+  }
+
+  .mx-deck-card[data-slot="-1"] {
+    transform: translate3d(calc(-50% - var(--mx-deck-x1)), -50%, 0) scale(0.84)
+      perspective(1100px) rotateY(8deg);
+    opacity: 0.92;
+  }
+
+  .mx-deck-card[data-slot="1"] {
+    transform: translate3d(calc(-50% + var(--mx-deck-x1)), -50%, 0) scale(0.84)
+      perspective(1100px) rotateY(-8deg);
+    opacity: 0.92;
+  }
+
+  .mx-deck-card[data-slot="-2"] {
+    transform: translate3d(calc(-50% - var(--mx-deck-x2)), -50%, 0) scale(0.68)
+      perspective(1100px) rotateY(14deg);
+    opacity: 0.72;
+  }
+
+  .mx-deck-card[data-slot="2"] {
+    transform: translate3d(calc(-50% + var(--mx-deck-x2)), -50%, 0) scale(0.68)
+      perspective(1100px) rotateY(-14deg);
+    opacity: 0.72;
+  }
+
+  .mx-deck-card[data-slot="hidden-left"] {
+    transform: translate3d(calc(-50% - var(--mx-deck-x2)), -50%, 0) scale(0.54);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .mx-deck-card[data-slot="hidden-right"] {
+    transform: translate3d(calc(-50% + var(--mx-deck-x2)), -50%, 0) scale(0.54);
+    opacity: 0;
+    pointer-events: none;
+  }
 }

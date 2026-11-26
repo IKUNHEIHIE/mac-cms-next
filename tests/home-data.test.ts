@@ -318,3 +318,59 @@ test("loadHomeData stops yugao fallback at vodLevel=3, keeps topics out of banne
   );
   assert.equal(data.links.length, 1);
 });
+
+test("loadHomeData prefers vertical vodPic over vodPicSlide for stacked poster carousel", async () => {
+  const fakeDb: HomeDb = {
+    vod: {
+      async findMany(args) {
+        const where = (args.where ?? {}) as Record<string, unknown>;
+        if (where.vodLevel === 9) {
+          return [
+            makeVodRow(10, {
+              vodName: "竖版海报优先",
+              vodPic: "https://img.example.com/portrait-10.jpg",
+              vodPicSlide: "https://img.example.com/wide-10.jpg",
+            }),
+            makeVodRow(11, {
+              vodName: "仅横版兜底",
+              vodPic: "",
+              vodPicSlide: "https://img.example.com/wide-11.jpg",
+            }),
+          ];
+        }
+        return [];
+      },
+      async count() {
+        return 0;
+      },
+    },
+    type: {
+      async findUnique() {
+        return null;
+      },
+      async findMany() {
+        return [];
+      },
+    },
+    topic: { async findMany() { return []; } },
+    art: { async findMany() { return []; } },
+    link: { async findMany() { return []; } },
+  };
+
+  const settings: Settings = {
+    site: defaultSettings.site,
+    theme: normalizeThemeConfig({
+      slideNum: 2,
+      showTodayCount: 0,
+      showRankSide: 0,
+      showTopicHome: 0,
+      showArtHome: 0,
+      showYugao: 0,
+      showNewTabs: 0,
+    }),
+  };
+
+  const data = await loadHomeData(settings, sampleTypes, fakeDb);
+  assert.equal(data.bannerItems[0]?.pic, "https://img.example.com/portrait-10.jpg");
+  assert.equal(data.bannerItems[1]?.pic, "https://img.example.com/wide-11.jpg");
+});
