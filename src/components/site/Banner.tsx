@@ -63,7 +63,6 @@ export default function Banner({ items }: { items: BannerItem[] }) {
 
   const activeItem = items[activeIndex];
   const activeHref = safeHref(activeItem.link, "/");
-  const isPlayAction = activeHref.includes("/vod/play/");
 
   function jumpTo(index: number, announce = true) {
     if (total <= 0) return;
@@ -262,7 +261,12 @@ export default function Banner({ items }: { items: BannerItem[] }) {
           </div>
 
           <h2 className="text-lg font-bold tracking-tight text-mx-text line-clamp-1 sm:text-2xl">
-            {activeItem.name}
+            <Link
+              href={activeHref}
+              className="transition-colors hover:text-mx-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mx-accent"
+            >
+              {activeItem.name}
+            </Link>
           </h2>
 
           {activeItem.sub ? (
@@ -270,16 +274,6 @@ export default function Banner({ items }: { items: BannerItem[] }) {
               {activeItem.sub}
             </p>
           ) : null}
-
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-            <Link
-              href={activeHref}
-              className="inline-flex min-h-10 items-center gap-2 rounded-full bg-mx-accent px-5 py-2 text-sm font-semibold text-white shadow-md transition-colors hover:bg-mx-accent-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mx-accent"
-            >
-              <MxIcon name={isPlayAction ? "play" : "info"} className="h-4 w-4" />
-              <span>{isPlayAction ? "立即播放" : "查看详情"}</span>
-            </Link>
-          </div>
 
           {total > 1 ? (
             <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
