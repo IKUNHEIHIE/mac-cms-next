@@ -114,7 +114,7 @@ export default function SiteHeader({
   return (
     <>
       <header className="fixed top-0 inset-x-0 z-40 h-16 border-b border-mx-border bg-mx-surface/85 backdrop-blur-md">
-        <div className="mx-container flex h-full items-center gap-2.5 sm:gap-4">
+        <div className="mx-container flex h-full items-center gap-2 sm:gap-4">
           <Link
             href="/"
             aria-label={site.site_name || "首页"}
@@ -123,12 +123,12 @@ export default function SiteHeader({
             <img
               src={logoLight}
               alt={site.site_name}
-              className="block dark:hidden h-7 sm:h-8 w-auto max-w-[116px] sm:max-w-[156px] object-contain"
+              className="block dark:hidden h-6 max-w-[96px] sm:h-8 sm:max-w-[156px] w-auto object-contain"
             />
             <img
               src={logoDark}
               alt={site.site_name}
-              className="hidden dark:block h-7 sm:h-8 w-auto max-w-[116px] sm:max-w-[156px] object-contain"
+              className="hidden dark:block h-6 max-w-[96px] sm:h-8 sm:max-w-[156px] w-auto object-contain"
             />
           </Link>
 
@@ -170,7 +170,7 @@ export default function SiteHeader({
               method="get"
               role="search"
               onSubmit={handleSearchSubmit}
-              className="flex h-10 items-center gap-1 rounded-full border border-mx-border bg-mx-soft/80 pl-3.5 pr-1.5 transition-colors focus-within:border-mx-accent focus-within:bg-mx-surface"
+              className="flex h-10 items-center gap-1 rounded-full border border-mx-border bg-mx-soft/80 pl-3 pr-1 sm:pl-3.5 sm:pr-1.5 transition-colors focus-within:border-mx-accent focus-within:bg-mx-surface"
             >
               <input
                 type="search"
@@ -205,7 +205,7 @@ export default function SiteHeader({
                 id={searchListboxId}
                 tabIndex={-1}
                 onMouseDown={(e) => e.preventDefault()}
-                className="absolute inset-x-0 top-[calc(100%+0.5rem)] z-50 rounded-2xl border border-mx-border bg-mx-surface p-4 shadow-xl"
+                className="fixed inset-x-4 top-[4.25rem] sm:absolute sm:inset-x-0 sm:top-[calc(100%+0.5rem)] z-50 rounded-2xl border border-mx-border bg-mx-surface p-4 shadow-xl"
               >
                 <div className="mb-3 flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-mx-text">
@@ -242,13 +242,13 @@ export default function SiteHeader({
             ) : null}
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <button
               type="button"
               onClick={() => setDomainOpen(true)}
               aria-label="查看最新可用网址"
               title="最新网址"
-              className="inline-flex min-h-9 min-w-9 items-center justify-center gap-1.5 rounded-full border border-mx-border bg-mx-soft/80 px-2.5 text-xs font-semibold text-mx-text transition-colors hover:border-mx-accent hover:text-mx-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mx-accent"
+              className="inline-flex min-h-9 min-w-9 items-center justify-center gap-1.5 rounded-full border border-mx-border bg-mx-soft/80 px-0 sm:px-2.5 text-xs font-semibold text-mx-text transition-colors hover:border-mx-accent hover:text-mx-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mx-accent"
             >
               <MxIcon name="globe" className="h-4 w-4 text-mx-accent" />
               <span className="hidden sm:inline">网址</span>

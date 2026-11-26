@@ -32,13 +32,13 @@ function normalizeDomainHref(raw: string): string {
   return "";
 }
 
-function legacyCopy(text: string): boolean {
+function legacyCopy(text: string, container: HTMLElement = document.body): boolean {
   const previousFocus = document.activeElement as HTMLElement | null;
   const field = document.createElement("textarea");
   field.value = text;
   field.setAttribute("readonly", "");
   field.style.cssText = "position:fixed;inset-block-start:0;opacity:0";
-  document.body.append(field);
+  container.append(field);
   field.select();
   try {
     return document.execCommand("copy");
@@ -127,16 +127,17 @@ export default function DomainModal({
 
   async function handleCopy(key: string, value: string) {
     if (!value) return;
+    const container = dialogRef.current ?? document.body;
     let ok = false;
     try {
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(value);
         ok = true;
       } else {
-        ok = legacyCopy(value);
+        ok = legacyCopy(value, container);
       }
     } catch {
-      ok = legacyCopy(value);
+      ok = legacyCopy(value, container);
     }
 
     if (timerRef.current) clearTimeout(timerRef.current);
