@@ -3,7 +3,7 @@
 import Autoplay from "embla-carousel-autoplay";
 import useEmblaCarousel from "embla-carousel-react";
 import Link from "next/link";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { safeHref } from "@/lib/maccms";
 import MxIcon from "./MxIcon";
 import PosterImage from "./PosterImage";
@@ -46,7 +46,7 @@ export default function Banner({ items }: { items: BannerItem[] }) {
     Autoplay({
       delay: 5000,
       playOnInit: false,
-      stopOnInteraction: false,
+      stopOnInteraction: true,
       stopOnMouseEnter: false,
       stopOnFocusIn: false,
     }),
@@ -69,21 +69,39 @@ export default function Banner({ items }: { items: BannerItem[] }) {
   const activeIndex = selectedIndex < items.length ? selectedIndex : 0;
   const shouldAutoplay =
     !reducedMotion && !userPaused && !pointerInside && !focusInside && items.length > 1;
+  const shouldAutoplayRef = useRef(shouldAutoplay);
 
   useEffect(() => {
     if (!emblaApi) return;
     const onSelect = () => {
       setSelectedIndex(emblaApi.selectedScrollSnap());
     };
+    const onAutoplayPlay = () => {
+      if (!shouldAutoplayRef.current) {
+        emblaApi.plugins()?.autoplay?.stop();
+      }
+    };
+    const resumeIfAllowed = () => {
+      if (shouldAutoplayRef.current) {
+        emblaApi.plugins()?.autoplay?.play();
+      }
+    };
     emblaApi.on("select", onSelect);
     emblaApi.on("reInit", onSelect);
+    emblaApi.on("autoplay:play", onAutoplayPlay);
+    emblaApi.on("pointerUp", resumeIfAllowed);
+    emblaApi.on("settle", resumeIfAllowed);
     return () => {
       emblaApi.off("select", onSelect);
       emblaApi.off("reInit", onSelect);
+      emblaApi.off("autoplay:play", onAutoplayPlay);
+      emblaApi.off("pointerUp", resumeIfAllowed);
+      emblaApi.off("settle", resumeIfAllowed);
     };
   }, [emblaApi]);
 
   useEffect(() => {
+    shouldAutoplayRef.current = shouldAutoplay;
     const autoplay = emblaApi?.plugins()?.autoplay;
     if (!autoplay) return;
     if (shouldAutoplay) {
