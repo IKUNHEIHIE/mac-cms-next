@@ -69,24 +69,18 @@ function SectionHeader({
 }
 
 export default async function HomePage() {
-  const { settings, types, navTypes } = await getSiteContext();
+  const { settings, types } = await getSiteContext();
   const data = await loadHomeData(settings, types);
-  const { site, theme } = settings;
+  const { theme } = settings;
   const playlink = Number(theme.playlink) === 1 ? 1 : 0;
-  const showUser = Number(site.user_status) === 1;
   const showBanner = Number(theme.banner) === 1 && data.bannerItems.length > 0;
   const showInlineNotice = Number(theme.popupNotice) === 0 && Boolean(theme.notice?.trim());
   const showRankSide = Number(theme.showRankSide) === 1;
-  const hotTags = (site.search_hot || "")
-    .split(/[,，\r\n]+/)
-    .map((s) => s.trim())
-    .filter(Boolean)
-    .slice(0, 6);
   const hotTitle = theme.hotTitle || "热播推荐";
 
   return (
     <>
-      <h1 className="sr-only">{site.site_name} - 首页</h1>
+      <h1 className="sr-only">{settings.site.site_name} - 首页</h1>
 
       {showBanner ? <Banner items={data.bannerItems} /> : null}
 
@@ -102,73 +96,6 @@ export default async function HomePage() {
             </p>
           </div>
         ) : null}
-
-        <section className="mx-card p-3.5 sm:p-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <nav
-              aria-label="频道快捷导航"
-              className="mx-no-scrollbar flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-0.5"
-            >
-              {navTypes.map((t) => (
-                <Link
-                  key={t.typeId}
-                  href={`/vod/type/${t.typeId}`}
-                  className="mx-pill shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mx-accent"
-                >
-                  <MxIcon
-                    name={resolveTypeIcon(t.typeName, t.typeEn)}
-                    className="h-4 w-4 text-mx-accent"
-                  />
-                  <span>{t.typeName}</span>
-                </Link>
-              ))}
-            </nav>
-
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <Link
-                href="/vod/show"
-                className="mx-pill text-xs sm:text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mx-accent"
-              >
-                <MxIcon name="filter" className="h-4 w-4 text-mx-accent" />
-                <span>片库</span>
-              </Link>
-              <Link
-                href="/label/rank"
-                className="mx-pill text-xs sm:text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mx-accent"
-              >
-                <MxIcon name="rank" className="h-4 w-4 text-mx-accent" />
-                <span>排行榜</span>
-              </Link>
-              {showUser ? (
-                <Link
-                  href="/user"
-                  className="mx-pill text-xs sm:text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mx-accent"
-                >
-                  <MxIcon name="user" className="h-4 w-4 text-mx-accent" />
-                  <span>会员中心</span>
-                </Link>
-              ) : null}
-            </div>
-          </div>
-
-          {hotTags.length > 0 ? (
-            <div className="hidden sm:flex flex-wrap items-center gap-2 border-t border-mx-border pt-2.5 text-xs">
-              <span className="inline-flex items-center gap-1 font-semibold text-mx-muted">
-                <MxIcon name="fire" className="h-3.5 w-3.5 text-mx-accent" />
-                <span>热搜：</span>
-              </span>
-              {hotTags.map((tag) => (
-                <Link
-                  key={tag}
-                  href={`/vod/search?wd=${encodeURIComponent(tag)}`}
-                  className="rounded-full bg-mx-soft/80 px-2.5 py-1 text-mx-text transition-colors hover:bg-mx-soft hover:text-mx-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-mx-accent"
-                >
-                  {tag}
-                </Link>
-              ))}
-            </div>
-          ) : null}
-        </section>
 
         {data.hot.length > 0 ? (
           <section className="space-y-4">

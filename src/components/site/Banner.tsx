@@ -40,7 +40,6 @@ export default function Banner({ items }: { items: BannerItem[] }) {
   );
 
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const [userPaused, setUserPaused] = useState(false);
   const [pointerInside, setPointerInside] = useState(false);
   const [focusInside, setFocusInside] = useState(false);
   const [announcement, setAnnouncement] = useState("");
@@ -48,8 +47,7 @@ export default function Banner({ items }: { items: BannerItem[] }) {
 
   const total = items.length;
   const activeIndex = selectedIndex < total ? selectedIndex : 0;
-  const shouldAutoplay =
-    !reducedMotion && !userPaused && !pointerInside && !focusInside && total > 1;
+  const shouldAutoplay = !reducedMotion && !pointerInside && !focusInside && total > 1;
 
   useEffect(() => {
     if (!shouldAutoplay) return;
@@ -317,17 +315,6 @@ export default function Banner({ items }: { items: BannerItem[] }) {
               >
                 <MxIcon name="chevronRight" className="h-4 w-4" />
               </button>
-
-              {!reducedMotion ? (
-                <button
-                  type="button"
-                  onClick={() => setUserPaused((p) => !p)}
-                  aria-label={userPaused ? "继续轮播" : "暂停轮播"}
-                  className="ml-1 inline-flex min-h-7 items-center justify-center rounded-full border border-mx-border bg-mx-surface px-2.5 text-[11px] font-medium text-mx-muted transition-colors hover:border-mx-accent hover:text-mx-accent focus-visible:outline-2 focus-visible:outline-mx-accent"
-                >
-                  {userPaused ? "播放" : "暂停"}
-                </button>
-              ) : null}
             </div>
           ) : null}
         </div>
