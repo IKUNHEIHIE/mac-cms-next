@@ -125,5 +125,30 @@ export function typeVodLink(typeId: number, by = "time", extra: Record<string, s
 }
 
 export function poster(url: string | null | undefined) {
-  return url && url.trim() ? url : "/theme/conch/asset/img/nopic.png";
+  return url && url.trim() ? url.trim() : "/theme/mxone/nopic.svg";
+}
+
+export function safeHref(url: string | null | undefined, fallback = "#"): string {
+  if (!url || typeof url !== "string") return fallback;
+  const trimmed = url.trim();
+  if (!trimmed) return fallback;
+  if (trimmed.startsWith("/")) {
+    return trimmed.startsWith("//") || trimmed.startsWith("/\\") ? fallback : trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "http:" || parsed.protocol === "https:" ? trimmed : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function timeAgo(ts: number): string {
+  if (!ts || !Number.isFinite(ts)) return "-";
+  const diff = Math.floor(Date.now() / 1000) - ts;
+  if (diff < 60) return "刚刚";
+  if (diff < 3600) return `${Math.floor(diff / 60)}分钟前`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)}小时前`;
+  if (diff < 86400 * 30) return `${Math.floor(diff / 86400)}天前`;
+  return fmtTime(ts);
 }

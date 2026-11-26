@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 450" fill="none">
+  <defs>
+    <linearGradient id="mx-nopic-bg" x1="0" y1="0" x2="300" y2="450" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F1F5F9" />
+      <stop offset="100%" stop-color="#E2E8F0" />
+    </linearGradient>
+  </defs>
+  <rect width="300" height="450" fill="url(#mx-nopic-bg)" />
+  <rect x="86" y="162" width="128" height="96" rx="18" fill="#CBD5E1" fill-opacity="0.55" stroke="#94A3B8" stroke-opacity="0.35" stroke-width="2" />
+  <path d="M137 194.5C137 192.2 139.55 190.82 141.48 192.07L168.4 209.57C170.18 210.72 170.18 213.28 168.4 214.43L141.48 231.93C139.55 233.18 137 231.8 137 229.5V194.5Z" fill="#64748B" fill-opacity="0.6" />
+  <text x="150" y="292" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="16" font-weight="600" letter-spacing="2" fill="#64748B">MXONE</text>
+</svg>

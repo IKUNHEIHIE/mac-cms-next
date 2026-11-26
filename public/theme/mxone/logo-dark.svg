@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 44" fill="none">
+  <defs>
+    <linearGradient id="mx-logo-d" x1="4" y1="4" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#0284C7" />
+    </linearGradient>
+  </defs>
+  <rect x="2" y="4" width="36" height="36" rx="10" fill="url(#mx-logo-d)" />
+  <path d="M16.2 14.9C16.2 13.95 17.25 13.38 18.06 13.9L28.9 20.99C29.62 21.46 29.62 22.54 28.9 23.01L18.06 30.1C17.25 30.62 16.2 30.05 16.2 29.1V14.9Z" fill="#FFFFFF" />
+  <circle cx="12.2" cy="22" r="1.7" fill="#E0F2FE" />
+  <text x="48" y="29" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="22" font-weight="800" letter-spacing="0.5" fill="#F8FAFC">MX<tspan fill="#38BDF8">ONE</tspan></text>
+</svg>

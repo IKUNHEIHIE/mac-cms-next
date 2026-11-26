@@ -22,29 +22,44 @@ export type SiteConfig = {
   adminPath: string;
 };
 
+export type ThemeMode = "sky" | "dark";
+
 export type ThemeConfig = {
   name: string;
-  logoB: string;
-  logoW: string;
+  defaultMode: ThemeMode;
+  logoLight: string;
+  logoDark: string;
   banner: number;
-  bannerMode: "small" | "big";
+  slideLevel: number;
+  slideNum: number;
   hotTitle: string;
   hotNum: number;
   homeNum: number;
   navIds: number[];
-  menuIds: number[];
   categoryHomeIds: number[];
-  zbTypeId: number;
-  hbTypeIds: number[];
   articleTypeId: number;
+  yugaoTypeId: number;
   playlink: number;
   playAd: number;
   comments: number;
-  color: "default" | "green" | "blue" | "pink" | "red" | "gold";
-  darkMode: boolean;
+  showTodayCount: number;
+  showRankSide: number;
+  showTopicHome: number;
+  showArtHome: number;
+  showYugao: number;
+  showNewTabs: number;
+  showMobileBottomNav: number;
+  popupNotice: number;
   footText: string;
   notice: string;
+  playTips: string;
   kfQq: string;
+  // Legacy properties retained temporarily for untouched callers until Task 10 cleanup
+  color: string;
+  bannerMode?: "small" | "big";
+  darkMode?: boolean;
+  logoB?: string;
+  logoW?: string;
 };
 
 export type Settings = { site: SiteConfig; theme: ThemeConfig };
@@ -69,30 +84,87 @@ export const defaultSettings: Settings = {
     adminPath: ADMIN_PATH_DEFAULT,
   },
   theme: {
-    name: "conch",
-    logoB: "/theme/conch/asset/img/logo_black.png",
-    logoW: "/theme/conch/asset/img/logo_white.png",
+    name: "mxone",
+    defaultMode: "sky",
+    logoLight: "/theme/mxone/logo-light.svg",
+    logoDark: "/theme/mxone/logo-dark.svg",
     banner: 1,
-    bannerMode: "small",
+    slideLevel: 9,
+    slideNum: 6,
     hotTitle: "热播推荐",
     hotNum: 12,
     homeNum: 12,
     navIds: [1, 2, 3, 4, 36],
-    menuIds: [1, 2, 3, 4, 46],
     categoryHomeIds: [1, 2, 3, 4],
-    zbTypeId: 0,
-    hbTypeIds: [],
     articleTypeId: 5,
+    yugaoTypeId: 45,
     playlink: 0,
     playAd: 1,
     comments: 1,
-    color: "default",
-    darkMode: false,
+    showTodayCount: 1,
+    showRankSide: 1,
+    showTopicHome: 1,
+    showArtHome: 1,
+    showYugao: 1,
+    showNewTabs: 1,
+    showMobileBottomNav: 1,
+    popupNotice: 1,
     footText: "本站所有资源均收集于互联网，仅供学习交流使用。",
     notice: "欢迎访问本站，资源每日更新，请收藏本站域名。",
+    playTips: "如遇视频无法播放或卡顿，请尝试切换播放线路，勿轻信视频内广告。",
     kfQq: "",
+    color: "default",
+    bannerMode: "small",
+    darkMode: false,
+    logoB: "/theme/mxone/logo-light.svg",
+    logoW: "/theme/mxone/logo-dark.svg",
   },
 };
+
+function isLegacyConchAsset(path: string | undefined): boolean {
+  return Boolean(path && path.includes("/theme/conch/"));
+}
+
+function pickLogoPath(primary: string | undefined, legacy: string | undefined, fallback: string): string {
+  const first = primary?.trim();
+  if (first && !isLegacyConchAsset(first)) return first;
+  const second = legacy?.trim();
+  if (second && !isLegacyConchAsset(second)) return second;
+  return fallback;
+}
+
+export function normalizeThemeConfig(
+  raw?: Partial<ThemeConfig> & { logoB?: string; logoW?: string; darkMode?: boolean },
+): ThemeConfig {
+  const base = defaultSettings.theme;
+  const merged = { ...base, ...(raw || {}) };
+  const name = !raw?.name || raw.name === "conch" ? "mxone" : raw.name;
+  const defaultMode: ThemeMode =
+    raw?.defaultMode === "sky" || raw?.defaultMode === "dark"
+      ? raw.defaultMode
+      : typeof raw?.darkMode === "boolean"
+        ? raw.darkMode
+          ? "dark"
+          : "sky"
+        : base.defaultMode;
+  const logoLight = pickLogoPath(raw?.logoLight, raw?.logoB, base.logoLight);
+  const logoDark = pickLogoPath(raw?.logoDark, raw?.logoW, base.logoDark);
+
+  return {
+    ...merged,
+    name,
+    defaultMode,
+    logoLight,
+    logoDark,
+    navIds: Array.isArray(merged.navIds) ? merged.navIds : base.navIds,
+    categoryHomeIds: Array.isArray(merged.categoryHomeIds) ? merged.categoryHomeIds : base.categoryHomeIds,
+    color: typeof raw?.color === "string" && raw.color ? raw.color : base.color,
+    bannerMode: raw?.bannerMode === "big" ? "big" : "small",
+    darkMode: defaultMode === "dark",
+    logoB: logoLight,
+    logoW: logoDark,
+  };
+}
 
 function merge<T extends object>(base: T, patch: Partial<T> | undefined): T {
   return { ...base, ...(patch || {}) };
@@ -101,7 +173,10 @@ function merge<T extends object>(base: T, patch: Partial<T> | undefined): T {
 async function loadSettings(): Promise<Settings> {
   const cached = await cacheGet<Settings>(CACHE_KEYS.settings);
   if (cached?.site && cached.theme) {
-    const result = { site: merge(defaultSettings.site, cached.site), theme: merge(defaultSettings.theme, cached.theme) };
+    const result = {
+      site: merge(defaultSettings.site, cached.site),
+      theme: normalizeThemeConfig(cached.theme),
+    };
     result.site.adminPath = normalizeAdminPath(result.site.adminPath);
     return result;
   }
@@ -110,7 +185,10 @@ async function loadSettings(): Promise<Settings> {
     const map = new Map(rows.map((r) => [r.key, r.value]));
     const site = map.get("site") ? JSON.parse(map.get("site")!) : undefined;
     const theme = map.get("theme") ? JSON.parse(map.get("theme")!) : undefined;
-    const result = { site: merge(defaultSettings.site, site), theme: merge(defaultSettings.theme, theme) };
+    const result = {
+      site: merge(defaultSettings.site, site),
+      theme: normalizeThemeConfig(theme),
+    };
     result.site.adminPath = normalizeAdminPath(result.site.adminPath);
     await Promise.all([
       cacheSet(CACHE_KEYS.settings, result, 3600),
@@ -126,7 +204,10 @@ export const getSettings = cache(loadSettings);
 
 export async function saveSetting(key: "site" | "theme", value: Record<string, unknown>) {
   const current = await getSettings();
-  const next = merge(key === "site" ? current.site : current.theme, value as never);
+  const next =
+    key === "site"
+      ? merge(current.site, value as Partial<SiteConfig>)
+      : normalizeThemeConfig({ ...current.theme, ...(value as Partial<ThemeConfig>) });
   if (key === "site") (next as SiteConfig).adminPath = normalizeAdminPath((next as SiteConfig).adminPath);
   const adminPath = key === "site" ? (next as SiteConfig).adminPath : current.site.adminPath;
   await prisma.setting.upsert({
