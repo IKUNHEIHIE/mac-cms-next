@@ -65,7 +65,8 @@ export default async function PlayPage({
 
   const { site, theme } = settings;
   const playlink = Number(theme.playlink) === 1 ? 1 : 0;
-  const showComments = Number(site.comment_status) === 1;
+  const showPlayAd = Number(theme.playAd) === 1;
+  const showComments = Number(site.comment_status) === 1 && Number(theme.comments) === 1;
   const copyrightBlocked = isCopyrightBlocked(site, vod);
   const sources = parsePlaySources(vod, extra.players);
 
@@ -557,7 +558,7 @@ export default async function PlayPage({
               </section>
             ) : null}
 
-            <AdSlot slot="playBottom" />
+            {showPlayAd ? <AdSlot slot="playBottom" /> : null}
 
             {related.length > 0 ? (
               <section className="space-y-4">
@@ -586,7 +587,7 @@ export default async function PlayPage({
             ) : null}
 
             {showComments ? (
-              <section id="pinglun" className="space-y-4">
+              <section className="space-y-4">
                 <div className="flex items-center justify-between gap-3">
                   <h2 className="flex items-center gap-2 text-lg sm:text-xl font-bold text-mx-text">
                     <MxIcon name="comment" className="h-5 w-5 text-mx-accent" />

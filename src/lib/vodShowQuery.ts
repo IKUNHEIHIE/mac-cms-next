@@ -85,12 +85,14 @@ export const DEFAULT_SHOW_FILTERS: ResolvedShowFilters = {
   letter: LETTERS,
 };
 
-/** Strictly parse a positive integer route param ID; returns `null` for non-numeric, zero, or negative inputs. */
+export const MAX_INT32 = 2_147_483_647;
+
+/** Strictly parse a positive signed 32-bit integer route/query ID (`1..2147483647`); returns `null` otherwise. */
 export function parsePositiveId(raw: string | string[] | undefined): number | null {
-  const s = (Array.isArray(raw) ? raw[0] : raw)?.trim();
+  const s = firstQueryValue(raw);
   if (!s || !/^\d+$/.test(s)) return null;
   const n = Number(s);
-  return Number.isSafeInteger(n) && n > 0 ? n : null;
+  return Number.isSafeInteger(n) && n > 0 && n <= MAX_INT32 ? n : null;
 }
 
 /** Return the first non-empty trimmed query param value from a string or multi-value array. */

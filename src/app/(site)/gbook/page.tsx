@@ -31,8 +31,8 @@ export default async function GbookPage({
   const [{ settings }, reportedVod, total, list] = await Promise.all([
     getSiteContext(),
     reportVodId
-      ? prisma.vod.findUnique({
-          where: { vodId: reportVodId },
+      ? prisma.vod.findFirst({
+          where: { vodId: reportVodId, vodStatus: 1 },
           select: { vodName: true },
         })
       : Promise.resolve(null),
@@ -74,7 +74,7 @@ export default async function GbookPage({
       </section>
 
       {gbookEnabled ? (
-        <GbookForm defaultContent={defaultContent} />
+        <GbookForm key={defaultContent} defaultContent={defaultContent} />
       ) : (
         <section className="mx-card border-amber-500/30 bg-amber-500/10 p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3">

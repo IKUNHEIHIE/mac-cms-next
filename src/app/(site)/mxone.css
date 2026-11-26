@@ -60,7 +60,7 @@
     color: var(--mx-text);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   button:not(:disabled),

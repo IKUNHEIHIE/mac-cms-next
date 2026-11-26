@@ -1,7 +1,7 @@
 import { safeHref } from "./maccms";
-import { firstQueryValue, parsePositiveId } from "./vodShowQuery";
+import { firstQueryValue, MAX_INT32, parsePositiveId } from "./vodShowQuery";
 
-export const MAX_INT32 = 2_147_483_647;
+export { MAX_INT32 };
 
 export type RankPeriodKey = "all" | "day" | "week" | "month";
 
@@ -31,8 +31,7 @@ export type MangaChapterGroup = {
 
 /** Parse a positive signed 32-bit integer route/query ID (`1..2147483647`), returning `null` otherwise. */
 export function parseInt32Id(raw: string | string[] | undefined): number | null {
-  const n = parsePositiveId(raw);
-  return n !== null && n <= MAX_INT32 ? n : null;
+  return parsePositiveId(raw);
 }
 
 /** Normalize a pagination query param into a bounded positive page number (`1..maxPage`). */

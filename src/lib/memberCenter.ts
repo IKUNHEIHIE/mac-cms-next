@@ -35,7 +35,8 @@ export function safeMemberRedirect(
   try {
     const parsed = new URL(candidate, "http://localhost");
     if (parsed.origin !== "http://localhost") return fallback;
-    if (AUTH_LOOP_PATHS.has(parsed.pathname)) return fallback;
+    const normalizedPath = parsed.pathname.replace(/\/+$/, "") || "/";
+    if (AUTH_LOOP_PATHS.has(normalizedPath)) return fallback;
     return `${parsed.pathname}${parsed.search}${parsed.hash}`;
   } catch {
     return fallback;

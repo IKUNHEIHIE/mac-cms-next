@@ -40,6 +40,10 @@ test("safeHref rejects javascript/data schemes and allows http/https/relative", 
   assert.equal(safeHref("data:text/html,<script>"), "#");
   assert.equal(safeHref("https://example.com/v"), "https://example.com/v");
   assert.equal(safeHref("/vod/detail/1"), "/vod/detail/1");
+  assert.equal(safeHref("https://example.com/\x00v"), "#");
+  assert.equal(safeHref("https://example.com/v\nnext"), "#");
+  assert.equal(safeHref("/vod/detail/1\r\nHeader:x"), "#");
+  assert.equal(safeHref("/vod/detail/1\x7f"), "#");
 });
 
 test("timeAgo formats relative Chinese labels", () => {

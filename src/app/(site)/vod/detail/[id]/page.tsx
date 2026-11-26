@@ -73,7 +73,7 @@ export default async function VodDetailPage({
   const { site, theme } = settings;
   const playlink = Number(theme.playlink) === 1 ? 1 : 0;
   const showUser = Number(site.user_status) === 1;
-  const showComments = Number(site.comment_status) === 1;
+  const showComments = Number(site.comment_status) === 1 && Number(theme.comments) === 1;
 
   const [type, related, rankVods, allTypes, comments, user, favRow] = await Promise.all([
     prisma.type.findUnique({ where: { typeId: vod.typeId } }),
@@ -426,7 +426,7 @@ export default async function VodDetailPage({
           ) : null}
 
           {showComments ? (
-            <section id="pinglun" className="space-y-4">
+            <section className="space-y-4">
               <div className="flex items-center justify-between gap-3">
                 <h2 className="flex items-center gap-2 text-lg sm:text-xl font-bold text-mx-text">
                   <MxIcon name="comment" className="h-5 w-5 text-mx-accent" />

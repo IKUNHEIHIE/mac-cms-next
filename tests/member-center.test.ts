@@ -30,8 +30,11 @@ test("safeMemberRedirect allows safe same-origin paths and rejects open-redirect
   assert.equal(safeMemberRedirect("javascript:alert(1)"), "/user");
   assert.equal(safeMemberRedirect("/user\r\nSet-Cookie:a=b"), "/user");
   assert.equal(safeMemberRedirect("/user/login"), "/user");
+  assert.equal(safeMemberRedirect("/user/login/"), "/user");
   assert.equal(safeMemberRedirect("/user/reg?redirect=/user"), "/user");
+  assert.equal(safeMemberRedirect("/user/reg/?a=1"), "/user");
   assert.equal(safeMemberRedirect("/user/findpass"), "/user");
+  assert.equal(safeMemberRedirect("/user/findpass/"), "/user");
 });
 
 test("resolveMemberRedirect checks redirect then next and buildAuthHref preserves safe targets", () => {

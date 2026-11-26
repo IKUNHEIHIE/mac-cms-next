@@ -68,6 +68,10 @@ test("buildShowUrl toggles matching filter off, updates filter, and resets page"
 test("parsePositiveId accepts positive integers and rejects non-numeric or non-positive IDs", () => {
   assert.equal(parsePositiveId("1"), 1);
   assert.equal(parsePositiveId("45"), 45);
+  assert.equal(parsePositiveId(["", "42"]), 42);
+  assert.equal(parsePositiveId("2147483647"), 2147483647);
+  assert.equal(parsePositiveId("2147483648"), null);
+  assert.equal(parsePositiveId("9999999999"), null);
   assert.equal(parsePositiveId("0"), null);
   assert.equal(parsePositiveId("-5"), null);
   assert.equal(parsePositiveId("1.5"), null);

@@ -96,7 +96,10 @@ export default function SiteHeader({
       href: `/vod/type/${t.typeId}`,
       label: t.typeName,
       active:
-        pathname === `/vod/type/${t.typeId}` || pathname.startsWith(`/vod/show/${t.typeId}`),
+        pathname === `/vod/type/${t.typeId}` ||
+        pathname.startsWith(`/vod/type/${t.typeId}/`) ||
+        pathname === `/vod/show/${t.typeId}` ||
+        pathname.startsWith(`/vod/show/${t.typeId}/`),
     })),
     { href: "/vod/show", label: "片库", active: pathname === "/vod/show" },
     {

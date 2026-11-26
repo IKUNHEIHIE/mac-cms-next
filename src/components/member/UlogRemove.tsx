@@ -5,7 +5,7 @@ import { useState } from "react";
 import MxIcon from "@/components/site/MxIcon";
 
 /**
- * Interactive favorite-removal control backed by `POST /api/user/ulog`.
+ * Interactive ulog-removal control backed by `POST /api/user/ulog`.
  */
 export default function UlogRemove({
   rid,
@@ -31,7 +31,7 @@ export default function UlogRemove({
       const res = await fetch("/api/user/ulog", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type, mid: 1, rid }),
+        body: JSON.stringify({ type, mid: 1, rid, action: "delete" }),
       });
       const data = await res.json().catch(() => ({}));
       if (res.status === 401) {

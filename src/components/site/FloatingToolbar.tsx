@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import type { HTMLAttributes } from "react";
 import type { ThemeMode } from "@/lib/settings";
 import { convertDomSubtree } from "@/lib/zhConvert";
@@ -76,6 +76,25 @@ export type FloatingToolbarProps = {
   hasMobileNav?: boolean;
 };
 
+function SearchParamsZhSync({
+  lang,
+  pathname,
+}: {
+  lang: "s" | "t";
+  pathname: string;
+}) {
+  const searchParams = useSearchParams();
+  const search = searchParams.toString();
+
+  useEffect(() => {
+    if (lang === "t") {
+      convertDomSubtree(document.body, "t");
+    }
+  }, [lang, pathname, search]);
+
+  return null;
+}
+
 /**
  * Fixed bottom-right floating action stack providing theme switch,
  * Simplified/Traditional Chinese toggle, `/gbook` & `/topic` shortcuts,
@@ -95,19 +114,12 @@ export default function FloatingToolbar({
     () => readThemeSnapshot(defaultMode),
     () => defaultMode,
   );
-  const lang = useSyncExternalStore(subscribeLang, readLangSnapshot, () => "s");
+  const lang = useSyncExternalStore<"s" | "t">(subscribeLang, readLangSnapshot, () => "s");
   const showBackTop = useSyncExternalStore(
     subscribeScrollTop,
     readScrollTopSnapshot,
     () => false,
   );
-
-  // Apply saved Traditional Chinese preference on initial mount and route transitions
-  useEffect(() => {
-    if (lang === "t") {
-      convertDomSubtree(document.body, "t");
-    }
-  }, [lang, pathname]);
 
   // Roving-tabindex fallback for browsers lacking native focusgroup support
   useEffect(() => {
@@ -123,7 +135,11 @@ export default function FloatingToolbar({
     const syncInitialTabIndex = () => {
       const items = getVisibleItems();
       if (!items.length) return;
-      const current = items.find((el) => el.tabIndex === 0) ?? items[0];
+      const active =
+        document.activeElement instanceof HTMLElement && items.includes(document.activeElement)
+          ? document.activeElement
+          : null;
+      const current = active ?? items.find((el) => el.tabIndex === 0) ?? items[0];
       items.forEach((el) => {
         el.tabIndex = el === current ? 0 : -1;
       });
@@ -198,7 +214,9 @@ export default function FloatingToolbar({
     } catch {
       // Ignore storage errors
     }
-    convertDomSubtree(document.body, next);
+    if (next === "s") {
+      convertDomSubtree(document.body, "s");
+    }
     window.dispatchEvent(new Event("mxone-lang-change"));
   }
 
@@ -219,9 +237,14 @@ export default function FloatingToolbar({
       {...FOCUSGROUP_TOOLBAR_ATTR}
       className={[
         "fixed right-3 md:right-5 z-30 flex flex-col items-end gap-2",
-        hasMobileNav ? "bottom-20 md:bottom-6" : "bottom-5 md:bottom-6",
+        hasMobileNav
+          ? "bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:bottom-6"
+          : "bottom-5 md:bottom-6",
       ].join(" ")}
     >
+      <Suspense fallback={null}>
+        <SearchParamsZhSync lang={lang} pathname={pathname} />
+      </Suspense>
       <div
         id={stackId}
         className={[

@@ -11,10 +11,25 @@ export async function POST(request: Request) {
   const user = await currentUser();
   if (!user) return NextResponse.json({ code: 0, msg: "请先登录" }, { status: 401 });
   const b = await request.json().catch(() => ({}));
+  const action = typeof b.action === "string" ? b.action : "";
+  const rawType = b.type === undefined ? 1 : Number(b.type);
   const type = Number(b.type) || 1;
   const mid = Number(b.mid) || 1;
   const rid = Number(b.rid);
-  if (!rid) return NextResponse.json({ code: 0, msg: "参数错误" }, { status: 400 });
+  if (!Number.isInteger(rid) || rid <= 0) {
+    return NextResponse.json({ code: 0, msg: "参数错误" }, { status: 400 });
+  }
+
+  if (action === "delete") {
+    if (rawType !== 1 && rawType !== 3 && rawType !== 4) {
+      return NextResponse.json({ code: 0, msg: "参数错误" }, { status: 400 });
+    }
+    await prisma.ulog.deleteMany({
+      where: { userId: user.userId, ulogRid: rid, ulogType: rawType },
+    });
+    return NextResponse.json({ code: 1, msg: "已删除" });
+  }
+
   const now = Math.floor(Date.now() / 1000);
 
   const existing = await prisma.ulog.findFirst({ where: { userId: user.userId, ulogType: type, ulogRid: rid } });

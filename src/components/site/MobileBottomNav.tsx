@@ -46,7 +46,10 @@ export default function MobileBottomNav({ types, userStatus }: MobileBottomNavPr
       label: t.typeName,
       icon: resolveTypeIcon(t.typeName, t.typeEn),
       active:
-        pathname === `/vod/type/${t.typeId}` || pathname.startsWith(`/vod/show/${t.typeId}`),
+        pathname === `/vod/type/${t.typeId}` ||
+        pathname.startsWith(`/vod/type/${t.typeId}/`) ||
+        pathname === `/vod/show/${t.typeId}` ||
+        pathname.startsWith(`/vod/show/${t.typeId}/`),
     })),
     showUser
       ? {

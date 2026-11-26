@@ -48,7 +48,7 @@ export default async function ActorDetailPage({
   const [{ settings }, workIds, roles] = await Promise.all([
     getSiteContext(),
     searchActorVodIds(actor.actorName, 24),
-    prisma.role.findMany({ where: { roleRid: actor.actorId }, take: 20 }),
+    prisma.role.findMany({ where: { roleRid: actor.actorId, roleStatus: 1 }, take: 20 }),
   ]);
 
   const playlink = Number(settings.theme.playlink) === 1 ? 1 : 0;

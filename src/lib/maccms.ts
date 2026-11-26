@@ -128,15 +128,19 @@ export function poster(url: string | null | undefined) {
   return url && url.trim() ? url.trim() : "/theme/mxone/nopic.svg";
 }
 
+const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/;
+
 export function safeHref(url: string | null | undefined, fallback = "#"): string {
   if (!url || typeof url !== "string") return fallback;
+  if (CONTROL_CHAR_RE.test(url)) return fallback;
   const trimmed = url.trim();
-  if (!trimmed) return fallback;
+  if (!trimmed || CONTROL_CHAR_RE.test(trimmed)) return fallback;
   if (trimmed.startsWith("/")) {
     return trimmed.startsWith("//") || trimmed.startsWith("/\\") ? fallback : trimmed;
   }
   try {
     const parsed = new URL(trimmed);
+    if (CONTROL_CHAR_RE.test(parsed.href)) return fallback;
     return parsed.protocol === "http:" || parsed.protocol === "https:" ? trimmed : fallback;
   } catch {
     return fallback;
