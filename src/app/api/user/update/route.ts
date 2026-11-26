@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
+import { assertFeatureEnabled } from "@/lib/siteGuards";
 import { prisma } from "@/lib/db";
 import { currentUser } from "@/lib/user";
 
 export async function POST(request: Request) {
+  const blocked = await assertFeatureEnabled("user");
+  if (blocked) return blocked;
   const user = await currentUser();
   if (!user) return NextResponse.json({ code: 0, msg: "请先登录" }, { status: 401 });
   const b = await request.json().catch(() => ({}));

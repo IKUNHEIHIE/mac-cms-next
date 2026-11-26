@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
+import { assertFeatureEnabled } from "@/lib/siteGuards";
 import { prisma } from "@/lib/db";
 import { ipFromRequest } from "@/lib/extraSettings";
 import { isRateLimited, recordFailure } from "@/lib/rateLimit";
 
 export async function POST(request: Request) {
+  const blocked = await assertFeatureEnabled("user");
+  if (blocked) return blocked;
   const b = await request.json().catch(() => ({}));
   const limitKey = `findpass:${ipFromRequest(request)}`;
   if (isRateLimited(limitKey, 5, 60 * 60_000)) {

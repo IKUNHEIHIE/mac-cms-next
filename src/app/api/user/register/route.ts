@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { isBlockedRequest, getExtra } from "@/lib/extraSettings";
+import { assertFeatureEnabled } from "@/lib/siteGuards";
 import { verifyCaptcha } from "@/lib/captcha";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
@@ -10,6 +11,8 @@ import { isRateLimited, recordFailure } from "@/lib/rateLimit";
 
 export async function POST(request: Request) {
   if (await isBlockedRequest(request)) return NextResponse.json({ code: 0, msg: "访问受限" }, { status: 403 });
+  const blocked = await assertFeatureEnabled("user");
+  if (blocked) return blocked;
   const limitKey = `register:${ipFromRequest(request)}`;
   if (isRateLimited(limitKey, 10, 60 * 60_000)) {
     return NextResponse.json({ code: 0, msg: "注册过于频繁，请稍后再试" }, { status: 429 });

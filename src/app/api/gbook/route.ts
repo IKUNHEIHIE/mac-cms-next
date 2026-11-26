@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { isBlockedRequest } from "@/lib/extraSettings";
+import { assertFeatureEnabled } from "@/lib/siteGuards";
 import { prisma } from "@/lib/db";
 import { currentUser, ipToInt } from "@/lib/user";
 import { ipFromRequest } from "@/lib/extraSettings";
@@ -8,6 +9,8 @@ import { bumpPublicCacheVersion } from "@/lib/redis";
 
 export async function POST(request: Request) {
   if (await isBlockedRequest(request)) return NextResponse.json({ code: 0, msg: "访问受限" }, { status: 403 });
+  const blocked = await assertFeatureEnabled("gbook");
+  if (blocked) return blocked;
   const user = await currentUser();
   const limitKey = `gbook:${ipFromRequest(request)}`;
   if (isRateLimited(limitKey, 10, 60 * 60_000)) {
