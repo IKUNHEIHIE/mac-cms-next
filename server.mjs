@@ -371,6 +371,7 @@ async function warmPages() {
   const host = process.env.WARM_HOST || "localhost";
   const paths = [
     "/",
+    "/vod/show",
     "/map",
     "/label/rank",
     "/label/update",

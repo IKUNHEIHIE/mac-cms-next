@@ -161,7 +161,7 @@ export default function Sidebar({
                             MAC CMS 重构版
                         </p>
                         <small className='text-sm leading-5 tracking-[-0.15px] text-text-tertiary'>
-                            前台 792 Conch · 后台 NextAdmin
+                            前台 MXone V10.6 · 后台 NextAdmin
                         </small>
                         <Link
                             href='/'

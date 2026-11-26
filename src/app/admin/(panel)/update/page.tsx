@@ -29,7 +29,7 @@ export default async function UpdatePage() {
           <ul className="space-y-2 text-sm text-text-secondary">
             <li>影片：{vods}</li>
             <li>会员：{users}</li>
-            <li>前台主题：Conch（792）</li>
+            <li>前台主题：MXone V10.6（Tailwind CSS）</li>
             <li>后台模板：NextAdmin Dashboard v2</li>
             <li>数据接口：/api/provide/vod（兼容苹果CMS v10）</li>
           </ul>
