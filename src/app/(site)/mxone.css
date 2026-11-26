@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import "tailwindcss" source(none);
 
 @source ".";
 @source "../(member)";
@@ -149,13 +149,13 @@
     border-color: var(--mx-accent-hover);
     color: #ffffff;
   }
-}
 
-@utility mx-no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
+  .mx-no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
 
-  &::-webkit-scrollbar {
+  .mx-no-scrollbar::-webkit-scrollbar {
     display: none;
   }
 }
