@@ -26,6 +26,7 @@ export default function UlogRemove({
     if (busy) return;
     setBusy(true);
     setError("");
+    let redirecting = false;
     try {
       const res = await fetch("/api/user/ulog", {
         method: "POST",
@@ -34,6 +35,7 @@ export default function UlogRemove({
       });
       const data = await res.json().catch(() => ({}));
       if (res.status === 401) {
+        redirecting = true;
         router.push("/user/login");
         return;
       }
@@ -43,7 +45,10 @@ export default function UlogRemove({
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "操作失败");
-      setBusy(false);
+    } finally {
+      if (!redirecting) {
+        setBusy(false);
+      }
     }
   }
 
