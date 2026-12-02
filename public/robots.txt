@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /user
+Disallow: /api
+Disallow: /vod/show
+Disallow: /vod/search
+
+User-agent: GPTBot
+Disallow: /vod/show
+Disallow: /vod/search

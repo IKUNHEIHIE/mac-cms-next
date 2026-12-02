@@ -597,6 +597,8 @@ model Vod {
   @@index([vodStatus, vodHitsMonth, vodTime], map: "mac_vod_status_hits_month_idx")
   @@index([vodStatus, vodLevel, vodTime], map: "mac_vod_status_level_time_idx")
   @@index([vodStatus, typeId1, vodTime], map: "mac_vod_status_type1_time_idx")
+  @@index([vodStatus, typeId1, vodYear, vodLetter, vodTime], map: "mac_vod_status_type1_year_letter_time_idx")
+  @@index([vodStatus, typeId, vodYear, vodLetter, vodTime], map: "mac_vod_status_type_year_letter_time_idx")
   @@index([vodStatus, typeId1, vodHits], map: "mac_vod_status_type1_hits_idx")
   @@index([vodStatus, typeId1, vodScore], map: "mac_vod_status_type1_score_idx")
   @@index([vodStatus, typeId, vodTime], map: "mac_vod_status_type_time_idx")

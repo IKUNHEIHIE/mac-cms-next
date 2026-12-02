@@ -1,6 +1,53 @@
 import { prisma } from "@/lib/db";
+import { Prisma } from "@prisma/client";
+import { createHash } from "node:crypto";
+import { CACHE_KEYS, cacheGet, cacheSet } from "@/lib/redis";
 
 export const dynamic = "force-dynamic";
+
+const BASE_SELECT = {
+  vodId: true,
+  typeId: true,
+  vodName: true,
+  vodEn: true,
+  vodTime: true,
+  vodRemarks: true,
+  vodPlayFrom: true,
+  vodPic: true,
+  vodArea: true,
+  vodLang: true,
+  vodYear: true,
+  vodLetter: true,
+  vodActor: true,
+  vodDirector: true,
+  vodClass: true,
+  vodScore: true,
+  vodState: true,
+  vodSerial: true,
+} satisfies Prisma.VodSelect;
+
+const DETAIL_SELECT = {
+  ...BASE_SELECT,
+  vodSub: true,
+  vodBlurb: true,
+  vodContent: true,
+  vodTotal: true,
+  vodIsend: true,
+  vodHits: true,
+  vodUp: true,
+  vodDown: true,
+  vodScoreAll: true,
+  vodScoreNum: true,
+  vodPlayServer: true,
+  vodPlayNote: true,
+  vodPlayUrl: true,
+  vodDownFrom: true,
+  vodDownServer: true,
+  vodDownNote: true,
+  vodDownUrl: true,
+  vodDoubanId: true,
+  vodDoubanScore: true,
+} satisfies Prisma.VodSelect;
 
 function fmt(ts: number) {
   const d = new Date(ts * 1000);
@@ -79,6 +126,15 @@ export async function GET(request: Request) {
   const wd = (url.searchParams.get("wd") || "").trim();
   const ids = (url.searchParams.get("ids") || "").split(",").map(Number).filter((n) => n > 0);
   const detail = ac === "detail" || ac === "videolist";
+  const version = (await cacheGet<number | string>(CACHE_KEYS.htmlVersion)) ?? "0";
+  const cacheParams = [...url.searchParams.entries()].sort(([a], [b]) => a.localeCompare(b));
+  const cacheKey = `mac:cms:api:provide:${version}:${createHash("sha1").update(JSON.stringify(cacheParams)).digest("hex")}`;
+  const cached = await cacheGet<{ body: string; contentType: string }>(cacheKey);
+  if (cached) {
+    return new Response(cached.body, {
+      headers: { "Content-Type": cached.contentType, "Access-Control-Allow-Origin": "*" },
+    });
+  }
 
   const where: Record<string, unknown> = { vodStatus: 1 };
   if (t) where.OR = [{ typeId: t }, { typeId1: t }];
@@ -94,6 +150,7 @@ export async function GET(request: Request) {
       orderBy: { vodTime: "desc" },
       skip: (pg - 1) * limit,
       take: limit,
+      select: detail ? DETAIL_SELECT : BASE_SELECT,
     }),
   ]);
   const typeMap = new Map(types.map((x) => [x.typeId, x.typeName]));
@@ -101,9 +158,9 @@ export async function GET(request: Request) {
   const classes = types.filter((x) => x.typeMid === 1).map((x) => ({ type_id: x.typeId, type_pid: x.typePid, type_name: x.typeName }));
   const pagecount = Math.max(1, Math.ceil(total / limit));
   if (xml) {
-    const videos = rows
+    const videos = (rows as unknown as Record<string, unknown>[])
       .map((v) => {
-        const typeName = typeMap.get(v.typeId) || "";
+        const typeName = typeMap.get(Number(v.typeId) || 0) || "";
         const froms = String(v.vodPlayFrom || "").split("$$$");
         const urls = String(v.vodPlayUrl || "").split("$$$");
         const dd = froms
@@ -116,8 +173,10 @@ export async function GET(request: Request) {
       .join("");
     const classXml = `<class>${classes.map((c) => `<ty id="${c.type_id}">${xmlEscape(c.type_name)}</ty>`).join("")}</class>`;
     const xmlBody = `<?xml version="1.0" encoding="UTF-8"?><rss version="5.1"><list page="${pg}" pagecount="${pagecount}" pagesize="${limit}" recordcount="${total}">${videos}</list>${classXml}</rss>`;
+    const contentType = "text/xml; charset=utf-8";
+    if (xmlBody.length < 2_000_000) await cacheSet(cacheKey, { body: xmlBody, contentType }, 30);
     return new Response(xmlBody, {
-      headers: { "Content-Type": "text/xml; charset=utf-8", "Access-Control-Allow-Origin": "*" },
+      headers: { "Content-Type": contentType, "Access-Control-Allow-Origin": "*" },
     });
   }
   const body = {
@@ -130,7 +189,10 @@ export async function GET(request: Request) {
     list,
     class: classes.filter((x) => x.type_pid === 0).map((x) => ({ type_id: x.type_id, type_pid: 0, type_name: x.type_name })),
   };
-  return new Response(JSON.stringify(body), {
-    headers: { "Content-Type": "application/json; charset=utf-8", "Access-Control-Allow-Origin": "*" },
+  const jsonBody = JSON.stringify(body);
+  const contentType = "application/json; charset=utf-8";
+  if (jsonBody.length < 2_000_000) await cacheSet(cacheKey, { body: jsonBody, contentType }, 30);
+  return new Response(jsonBody, {
+    headers: { "Content-Type": contentType, "Access-Control-Allow-Origin": "*" },
   });
 }

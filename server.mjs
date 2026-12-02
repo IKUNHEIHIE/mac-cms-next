@@ -205,6 +205,16 @@ async function handler(req, res, handle) {
     return;
   }
 
+  const userAgent = String(req.headers["user-agent"] || "");
+  if (
+    /GPTBot|ClaudeBot|Bytespider|CCBot|Google-Extended|cohere-ai/i.test(userAgent) &&
+    (path.startsWith("/vod/show") || path.startsWith("/vod/search") || (path.startsWith("/vod/type") && url.search))
+  ) {
+    res.writeHead(429, { "Cache-Control": "no-store", "Retry-After": "3600", "Content-Type": "text/plain; charset=utf-8" });
+    res.end("Too Many Requests");
+    return;
+  }
+
   let key = null;
   let cacheable = false;
   let version = "0";
