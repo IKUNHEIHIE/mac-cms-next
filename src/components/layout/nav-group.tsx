@@ -186,7 +186,9 @@ function checkIsActive(href: string, item: NavItem, mainNav = false): boolean {
     return true
   }
   if (mainNav && item.items) {
-    return item.items.some((sub) => cleanHref.startsWith(sub.url))
+    return item.items.some(
+      (sub) => cleanHref === sub.url || cleanHref.startsWith(`${sub.url}/`)
+    )
   }
   return false
 }

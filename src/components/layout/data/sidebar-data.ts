@@ -34,6 +34,7 @@ import {
   Users,
   UsersRound,
   Video,
+  Wrench,
 } from 'lucide-react'
 import { adminPathJoin } from '@/lib/adminPath'
 import type { NavGroup } from '../types'
@@ -49,44 +50,53 @@ export function buildAdminNavGroups(adminPath = '/admin'): NavGroup[] {
       ],
     },
     {
-      title: '内容管理',
+      title: '业务管理',
       items: [
-        { title: '视频管理', url: p('/manage/vod'), icon: Film },
-        { title: '文章管理', url: p('/manage/art'), icon: FileText },
-        { title: '专题管理', url: p('/manage/topic'), icon: Layers },
-        { title: '演员管理', url: p('/manage/actor'), icon: UserCog },
-        { title: '角色管理', url: p('/manage/role'), icon: Shield },
-        { title: '漫画管理', url: p('/manage/manga'), icon: BookOpen },
-        { title: '网站导航', url: p('/manage/website'), icon: Compass },
-      ],
-    },
-    {
-      title: '分类与会员',
-      items: [
-        { title: '分类管理', url: p('/manage/type'), icon: FolderTree },
-        { title: '会员组', url: p('/manage/group'), icon: UsersRound },
-        { title: '会员管理', url: p('/manage/user'), icon: Users },
-      ],
-    },
-    {
-      title: '互动管理',
-      items: [
-        { title: '评论管理', url: p('/manage/comment'), icon: MessageSquare },
-        { title: '留言管理', url: p('/manage/gbook'), icon: MessageSquareText },
-        { title: '站内消息', url: p('/manage/msg'), icon: Mail },
-        { title: '友情链接', url: p('/manage/link'), icon: Link2 },
-      ],
-    },
-    {
-      title: '运营工具',
-      items: [
-        { title: '广告管理', url: p('/ads'), icon: Megaphone },
-        { title: '播放器配置', url: p('/player'), icon: PlaySquare },
-        { title: '安全设置', url: p('/safety'), icon: ShieldCheck },
-        { title: '定时任务', url: p('/timming'), icon: CalendarClock },
-        { title: 'URL 推送', url: p('/urlsend'), icon: Send },
-        { title: '媒体库', url: p('/images'), icon: ImageIcon },
-        { title: '域名设置', url: p('/domain'), icon: Globe },
+        {
+          title: '内容管理',
+          icon: Film,
+          items: [
+            { title: '视频管理', url: p('/manage/vod'), icon: Film },
+            { title: '文章管理', url: p('/manage/art'), icon: FileText },
+            { title: '专题管理', url: p('/manage/topic'), icon: Layers },
+            { title: '演员管理', url: p('/manage/actor'), icon: UserCog },
+            { title: '角色管理', url: p('/manage/role'), icon: Shield },
+            { title: '漫画管理', url: p('/manage/manga'), icon: BookOpen },
+            { title: '网站导航', url: p('/manage/website'), icon: Compass },
+          ],
+        },
+        {
+          title: '分类与会员',
+          icon: Users,
+          items: [
+            { title: '分类管理', url: p('/manage/type'), icon: FolderTree },
+            { title: '会员组', url: p('/manage/group'), icon: UsersRound },
+            { title: '会员管理', url: p('/manage/user'), icon: Users },
+          ],
+        },
+        {
+          title: '互动管理',
+          icon: MessageSquare,
+          items: [
+            { title: '评论管理', url: p('/manage/comment'), icon: MessageSquare },
+            { title: '留言管理', url: p('/manage/gbook'), icon: MessageSquareText },
+            { title: '站内消息', url: p('/manage/msg'), icon: Mail },
+            { title: '友情链接', url: p('/manage/link'), icon: Link2 },
+          ],
+        },
+        {
+          title: '运营工具',
+          icon: Wrench,
+          items: [
+            { title: '广告管理', url: p('/ads'), icon: Megaphone },
+            { title: '播放器配置', url: p('/player'), icon: PlaySquare },
+            { title: '安全设置', url: p('/safety'), icon: ShieldCheck },
+            { title: '定时任务', url: p('/timming'), icon: CalendarClock },
+            { title: 'URL 推送', url: p('/urlsend'), icon: Send },
+            { title: '媒体库', url: p('/images'), icon: ImageIcon },
+            { title: '域名设置', url: p('/domain'), icon: Globe },
+          ],
+        },
       ],
     },
     {
