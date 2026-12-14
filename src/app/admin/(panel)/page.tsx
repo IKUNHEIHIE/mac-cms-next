@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { fmtTime } from "@/lib/maccms";
@@ -14,7 +16,7 @@ const CARDS = [
 ] as const;
 
 export default async function AdminDashboard() {
-  const [vodCount, userCount, commentCount, todayVod, latestVods, latestUsers, latestComments, gbookCount, typeCount] =
+  const [vodCount, userCount, commentCount, todayVod, latestVods, latestUsers, latestComments, gbookCount, typeCount, pkgRaw, dbVersionRows] =
     await Promise.all([
       prisma.vod.count(),
       prisma.user.count(),
@@ -25,7 +27,15 @@ export default async function AdminDashboard() {
       prisma.comment.findMany({ orderBy: { commentTime: "desc" }, take: 6, select: { commentId: true, commentName: true, commentContent: true, commentTime: true } }),
       prisma.gbook.count({ where: { gbookStatus: 1 } }),
       prisma.type.count(),
+      readFile(path.join(process.cwd(), "package.json"), "utf8").catch(() => "{}"),
+      prisma.$queryRaw<{ v: string }[]>`SELECT VERSION() AS v`.catch(() => [{ v: "unknown" }]),
     ]);
+  const pkg = JSON.parse(pkgRaw || "{}") as {
+    version?: string;
+    dependencies?: Record<string, string>;
+    devDependencies?: Record<string, string>;
+  };
+  const dbVersion = dbVersionRows[0]?.v || "unknown";
   const session = await getSessionAdmin();
   const admin = session ? await prisma.admin.findUnique({ where: { adminId: session.aid } }) : null;
   const defaultPwd = admin ? await bcrypt.compare("admin123", admin.adminPwd) : false;
@@ -115,6 +125,37 @@ export default async function AdminDashboard() {
               </li>
             ))}
           </ul>
+        </div>
+      </div>
+
+      <div className="space-y-4">
+        <h2 className="text-lg font-bold text-text-primary">系统信息</h2>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="rounded-2xl border border-card-border bg-card-surface-area p-5">
+            <h3 className="mb-3 font-semibold text-text-primary">运行环境</h3>
+            <ul className="space-y-2 text-sm text-text-secondary">
+              <li>应用版本：{pkg.version || "-"}</li>
+              <li>Node.js：{process.version}</li>
+              <li>Next.js：{pkg.dependencies?.next || "-"}</li>
+              <li>React：{pkg.dependencies?.react || "-"}</li>
+              <li>数据库：{dbVersion}</li>
+              <li>Prisma：{pkg.devDependencies?.prisma || "-"}</li>
+            </ul>
+          </div>
+          <div className="rounded-2xl border border-card-border bg-card-surface-area p-5">
+            <h3 className="mb-3 font-semibold text-text-primary">数据概况</h3>
+            <ul className="space-y-2 text-sm text-text-secondary">
+              <li>影片：{vodCount}</li>
+              <li>会员：{userCount}</li>
+              <li>前台主题：MXone V10.6（Tailwind CSS）</li>
+              <li>后台模板：NextAdmin Dashboard v2</li>
+              <li>数据接口：/api/provide/vod（兼容苹果CMS v10）</li>
+            </ul>
+          </div>
+        </div>
+        <div className="rounded-xl border border-card-border bg-card-surface-area p-5 text-sm leading-7 text-text-secondary">
+          <p><strong>升级方式：</strong>拉取最新代码后执行 <code>npm install</code>、<code>npx prisma db push</code>、<code>npm run build</code>。</p>
+          <p><strong>安全建议：</strong>上线前修改默认管理员密码，设置强随机 AUTH_SECRET；HTTPS 部署时设置 COOKIE_SECURE=1，并仅上传可信的播放器文件。</p>
         </div>
       </div>
 

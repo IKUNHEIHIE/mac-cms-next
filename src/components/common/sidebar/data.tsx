@@ -79,7 +79,6 @@ export const NAV_DATA: NavSection[] = [
       { title: "模板管理", url: "/admin/template", icon: <Widget4Icon />, items: [] },
       { title: "文件上传", url: "/admin/upload", icon: <LetterIcon />, items: [] },
       { title: "缓存刷新", url: "/admin/make", icon: <TaskIcon />, items: [] },
-      { title: "系统信息", url: "/admin/update", icon: <CalendarIcon />, items: [] },
       { title: "管理员", url: "/admin/manage/admin", icon: <UserGroupIcon />, items: [] },
       { title: "访问日志", url: "/admin/manage/visit", icon: <CalendarIcon />, items: [] },
       { title: "播放日志", url: "/admin/manage/ulog", icon: <TableIcon />, items: [] },

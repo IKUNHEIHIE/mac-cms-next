@@ -47,12 +47,17 @@ export async function POST(request: Request) {
     return NextResponse.json({ code: 0, msg: "未授权" }, { status: 401 });
   }
   await flushPendingHits().catch(() => {});
-  const body = (await request.json().catch(() => ({}))) as { force?: boolean };
+  const body = (await request.json().catch(() => ({}))) as { force?: boolean; taskId?: string };
   const force = url.searchParams.get("force") === "1" || Boolean(body.force);
+  const taskId = typeof body.taskId === "string" ? body.taskId.trim() : "";
   const now = new Date();
   const extra = await getExtra();
-  const due = extra.timming.filter((t) => t.enabled && (force || isTimingDue(t, now)));
-  if (due.length === 0) return NextResponse.json({ code: 1, msg: "没有到期的任务" });
+  const due = taskId
+    ? extra.timming.filter((t) => t.id === taskId)
+    : extra.timming.filter((t) => t.enabled && (force || isTimingDue(t, now)));
+  if (due.length === 0) {
+    return NextResponse.json({ code: 1, msg: taskId ? "未找到指定任务" : "没有到期的任务" });
+  }
 
   const results: { id: string; name: string; ok: boolean; msg: string }[] = [];
   const succeeded: string[] = [];

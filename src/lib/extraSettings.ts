@@ -143,7 +143,9 @@ function mergeExtra(base: ExtraSettings, patch: Partial<ExtraSettings> | undefin
     if (looksBroken(value) && defaultPlayers[key]) players[key] = defaultPlayers[key];
   }
   const timming = (patch.timming ?? base.timming).map((task) =>
-    TASK_NAMES[task.id] ? { ...task, name: TASK_NAMES[task.id] } : task,
+    TASK_NAMES[task.id] && (!task.name?.trim() || looksBroken(task.name))
+      ? { ...task, name: TASK_NAMES[task.id] }
+      : task,
   );
   return {
     ads,

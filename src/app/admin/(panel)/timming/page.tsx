@@ -3,9 +3,8 @@ import { prisma } from "@/lib/db";
 import JsonEditorForm from "@/components/admin/JsonEditorForm";
 import CronRunButton from "@/components/admin/CronRunButton";
 import TimingQuickAdd from "@/components/admin/TimingQuickAdd";
-import { fmtTime } from "@/lib/maccms";
+import TimingTaskTable from "@/components/admin/TimingTaskTable";
 import { LZ_API } from "@/lib/collect";
-import { timingScheduleLabel } from "@/lib/timing";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "定时任务" };
@@ -24,38 +23,28 @@ export default async function TimmingPage() {
     url: s.collectUrl,
     format: (s.collectType === 1 ? "xml" : s.collectType === 2 ? "json" : "auto") as "auto" | "json" | "xml",
   }));
+  const tasksKey = JSON.stringify(extra.timming);
+
   return (
     <div className="space-y-5">
       <div>
         <h1 className="text-xl font-bold text-text-primary">定时任务</h1>
         <p className="mt-1 text-sm text-text-tertiary">
-          由外部 Cron 调用 <code>POST /api/cron</code>（请求头 <code>x-cron-secret</code> 或管理员登录态）执行；也可在此手动运行。
+          服务内置每分钟自动检查执行到期任务，也可由外部 Cron 调用 <code>POST /api/cron</code>（请求头 <code>x-cron-secret</code> 或管理员登录态）；支持对单个任务直接编辑、启停、试跑或删除。
         </p>
       </div>
-      <div className="rounded-2xl border border-card-border bg-card-surface-area p-5">
-        <h2 className="mb-3 font-semibold text-text-primary">任务列表</h2>
-        <table className="mb-4 w-full text-left text-sm">
-          <thead className="text-xs text-text-tertiary">
-            <tr><th className="py-2">名称</th><th className="py-2">动作</th><th className="py-2">计划</th><th className="py-2">状态</th><th className="py-2">上次运行</th></tr>
-          </thead>
-          <tbody className="divide-y divide-card-border">
-            {extra.timming.map((t) => (
-              <tr key={t.id}>
-                <td className="py-2 text-text-secondary">{t.name}</td>
-                <td className="py-2 text-text-tertiary">{t.action}</td>
-                <td className="py-2 text-text-tertiary">{timingScheduleLabel(t)}</td>
-                <td className="py-2 text-text-tertiary">{t.enabled ? "启用" : "停用"}</td>
-                <td className="py-2 text-text-tertiary">{t.lastRun ? fmtTime(t.lastRun, true) : "-"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <CronRunButton />
+      <div className="rounded-2xl border border-card-border bg-card-surface-area p-5 space-y-4">
+        <h2 className="font-semibold text-text-primary">任务列表</h2>
+        <TimingTaskTable tasks={extra.timming} sources={sources} defaultApi={LZ_API} />
+        <div className="border-t border-card-border pt-4">
+          <CronRunButton />
+        </div>
       </div>
       <TimingQuickAdd tasks={extra.timming} defaultApi={LZ_API} sources={sources} />
       <div className="rounded-2xl border border-card-border bg-card-surface-area p-5">
-        <h2 className="mb-3 font-semibold text-text-primary">编辑任务（JSON）</h2>
+        <h2 className="mb-3 font-semibold text-text-primary">批量编辑（JSON 高级模式）</h2>
         <JsonEditorForm
+          key={tasksKey}
           field="timming"
           initial={extra.timming}
           rows={16}
