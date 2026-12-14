@@ -6,7 +6,7 @@ import PosterImage from "@/components/site/PosterImage";
 import VodBreadcrumbs from "@/components/site/VodBreadcrumbs";
 import { prisma } from "@/lib/db";
 import { fmtHits, stripTags, timeAgo } from "@/lib/maccms";
-import { getSiteContext } from "@/lib/site";
+import { getActiveArtTypes, getSiteContext } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "影视资讯" };
@@ -14,11 +14,7 @@ export const metadata: Metadata = { title: "影视资讯" };
 export default async function ArtIndexPage() {
   const [{ settings }, artTypes] = await Promise.all([
     getSiteContext(),
-    prisma.type.findMany({
-      where: { typeStatus: 1, typeMid: 2 },
-      orderBy: { typeSort: "asc" },
-      select: { typeId: true, typeName: true },
-    }),
+    getActiveArtTypes(),
   ]);
 
   const preferredId = Number(settings.theme.articleTypeId) || 5;

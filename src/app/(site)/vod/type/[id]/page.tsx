@@ -11,7 +11,7 @@ import VodCard from "@/components/site/VodCard";
 import { prisma } from "@/lib/db";
 import { fillUpTo } from "@/lib/homeData";
 import { vodLink, vodSubline } from "@/lib/maccms";
-import { getSiteContext } from "@/lib/site";
+import { getChildVodTypes, getSiteContext, getTypeById } from "@/lib/site";
 import { typeSeoFor } from "@/lib/typeSeo";
 import { VOD_BANNER_SELECT, typeVodWhere, vodCardSelect } from "@/lib/vodQuery";
 import { buildTypeFilterRedirect, parsePositiveId } from "@/lib/vodShowQuery";
@@ -44,7 +44,7 @@ export async function generateMetadata({
   const typeId = parsePositiveId(id);
   if (!typeId) return { title: "影视分类" };
 
-  const type = await prisma.type.findUnique({ where: { typeId } });
+  const type = await getTypeById(typeId);
   if (!type || type.typeStatus !== 1 || type.typeMid !== 1) return { title: "影视分类" };
 
   const seo = typeSeoFor(type.typeId, type.typeName);
@@ -66,7 +66,7 @@ export default async function TypeChannelPage({
   const typeId = parsePositiveId(id);
   if (!typeId) notFound();
 
-  const type = await prisma.type.findUnique({ where: { typeId } });
+  const type = await getTypeById(typeId);
   if (!type || type.typeStatus !== 1 || type.typeMid !== 1) notFound();
 
   const filterRedirect = buildTypeFilterRedirect(typeId, sp);
@@ -74,11 +74,7 @@ export default async function TypeChannelPage({
 
   const [{ settings, types }, children] = await Promise.all([
     getSiteContext(),
-    prisma.type.findMany({
-      where: { typePid: typeId, typeStatus: 1, typeMid: 1 },
-      orderBy: { typeSort: "asc" },
-      select: { typeId: true, typeName: true },
-    }),
+    getChildVodTypes(typeId),
   ]);
 
   const theme = settings.theme;
@@ -278,11 +274,7 @@ export default async function TypeChannelPage({
   // Leaf category (no child sub-categories)
   const parentType =
     type.typePid > 0
-      ? types.find((t) => t.typeId === type.typePid) ??
-        (await prisma.type.findUnique({
-          where: { typeId: type.typePid },
-          select: { typeId: true, typeName: true },
-        }))
+      ? types.find((t) => t.typeId === type.typePid) ?? (await getTypeById(type.typePid))
       : null;
 
   const size = 36;

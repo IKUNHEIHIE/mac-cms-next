@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { assertAdmin } from "@/lib/adminAuth";
 import { collectVods, LZ_API } from "@/lib/collect";
 import { getExtra, markTimingRun, type TimingTask } from "@/lib/extraSettings";
+import { flushPendingHits } from "@/lib/hits";
 import { collectHoursForTask, isTimingDue } from "@/lib/timing";
 
 export const maxDuration = 300;
@@ -45,6 +46,7 @@ export async function POST(request: Request) {
   if (!isCron && !(await assertAdmin())) {
     return NextResponse.json({ code: 0, msg: "未授权" }, { status: 401 });
   }
+  await flushPendingHits().catch(() => {});
   const body = (await request.json().catch(() => ({}))) as { force?: boolean };
   const force = url.searchParams.get("force") === "1" || Boolean(body.force);
   const now = new Date();

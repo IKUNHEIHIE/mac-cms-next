@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { prisma } from "./db";
-import { CACHE_KEYS, bumpPublicCacheVersion, cacheDel, cacheGet, cacheSet } from "./redis";
+import { CACHE_KEYS, bumpPublicCacheVersion, cacheDel, cacheGetOrSet, cacheSet } from "./redis";
 import { ADMIN_PATH_DEFAULT, normalizeAdminPath } from "./adminPath";
 
 export type SiteConfig = {
@@ -171,33 +171,37 @@ function merge<T extends object>(base: T, patch: Partial<T> | undefined): T {
 }
 
 async function loadSettings(): Promise<Settings> {
-  const cached = await cacheGet<Settings>(CACHE_KEYS.settings);
-  if (cached?.site && cached.theme) {
+  const raw = await cacheGetOrSet<Settings | null>(
+    CACHE_KEYS.settings,
+    3600,
+    async () => {
+      try {
+        const rows = await prisma.setting.findMany();
+        const map = new Map(rows.map((r) => [r.key, r.value]));
+        const site = map.get("site") ? JSON.parse(map.get("site")!) : undefined;
+        const theme = map.get("theme") ? JSON.parse(map.get("theme")!) : undefined;
+        const result = {
+          site: merge(defaultSettings.site, site),
+          theme: normalizeThemeConfig(theme),
+        };
+        result.site.adminPath = normalizeAdminPath(result.site.adminPath);
+        await cacheSet(CACHE_KEYS.adminPath, result.site.adminPath, 31536000);
+        return result;
+      } catch {
+        return null;
+      }
+    },
+    { l1TtlMs: 5000 },
+  );
+  if (raw?.site && raw.theme) {
     const result = {
-      site: merge(defaultSettings.site, cached.site),
-      theme: normalizeThemeConfig(cached.theme),
+      site: merge(defaultSettings.site, raw.site),
+      theme: normalizeThemeConfig(raw.theme),
     };
     result.site.adminPath = normalizeAdminPath(result.site.adminPath);
     return result;
   }
-  try {
-    const rows = await prisma.setting.findMany();
-    const map = new Map(rows.map((r) => [r.key, r.value]));
-    const site = map.get("site") ? JSON.parse(map.get("site")!) : undefined;
-    const theme = map.get("theme") ? JSON.parse(map.get("theme")!) : undefined;
-    const result = {
-      site: merge(defaultSettings.site, site),
-      theme: normalizeThemeConfig(theme),
-    };
-    result.site.adminPath = normalizeAdminPath(result.site.adminPath);
-    await Promise.all([
-      cacheSet(CACHE_KEYS.settings, result, 3600),
-      cacheSet(CACHE_KEYS.adminPath, result.site.adminPath, 31536000),
-    ]);
-    return result;
-  } catch {
-    return defaultSettings;
-  }
+  return defaultSettings;
 }
 
 export const getSettings = cache(loadSettings);
@@ -216,7 +220,7 @@ export async function saveSetting(key: "site" | "theme", value: Record<string, u
     create: { key, value: JSON.stringify(next) },
   });
   await Promise.all([
-    cacheDel(CACHE_KEYS.settings, CACHE_KEYS.navTypes),
+    cacheDel(CACHE_KEYS.settings, CACHE_KEYS.navTypes, CACHE_KEYS.allTypes),
     cacheSet(CACHE_KEYS.adminPath, adminPath, 31536000),
     bumpPublicCacheVersion(),
   ]);

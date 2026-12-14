@@ -1,7 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
-import QRCode from "qrcode";
 import { useEffect, useId, useRef, useState } from "react";
 import { safeHref } from "@/lib/maccms";
 import MxIcon from "./MxIcon";
@@ -114,6 +113,7 @@ export default function ShareActions({
     }
 
     try {
+      const { default: QRCode } = await import("qrcode");
       const dataUrl = await QRCode.toDataURL(targetUrl, {
         width: 240,
         margin: 2,

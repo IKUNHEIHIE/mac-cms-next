@@ -11,7 +11,7 @@ import {
 } from "@/lib/auxContent";
 import { prisma } from "@/lib/db";
 import { fmtHits, safeHref, vodLink, vodSubline } from "@/lib/maccms";
-import { getSiteContext, type SiteType } from "@/lib/site";
+import { getAllTypes, getSiteContext, type SiteType } from "@/lib/site";
 import { VOD_CARD_PLAY_SELECT, typeVodWhere } from "@/lib/vodQuery";
 import { firstQueryValue } from "@/lib/vodShowQuery";
 
@@ -39,8 +39,6 @@ type RankVod = {
   vodClass: string;
   vodActor: string;
   vodSub: string;
-  vodPlayFrom: string;
-  vodPlayUrl: string | null;
   typeId: number;
   vodHits: number;
   vodHitsDay: number;
@@ -72,16 +70,16 @@ export default async function RankPage({
   const tab = normalizeRankPeriod(sp.by);
   const reqTypeId = parseInt32Id(firstQueryValue(sp.type));
 
-  const [{ settings, types }, childParentRows] = await Promise.all([
+  const [{ settings, types }, allTypes] = await Promise.all([
     getSiteContext(),
-    prisma.type.findMany({
-      where: { typePid: { gt: 0 }, typeStatus: 1, typeMid: 1 },
-      select: { typePid: true },
-      distinct: ["typePid"],
-    }),
+    getAllTypes(),
   ]);
 
-  const parentHasChildren = new Set(childParentRows.map((r) => r.typePid));
+  const parentHasChildren = new Set(
+    allTypes
+      .filter((t) => t.typePid > 0 && t.typeStatus === 1 && t.typeMid === 1)
+      .map((t) => t.typePid),
+  );
   const activeType = reqTypeId ? types.find((t) => t.typeId === reqTypeId) ?? null : null;
   const activeTypeId = activeType?.typeId ?? 0;
   const playlink = Number(settings.theme.playlink) === 1 ? 1 : 0;

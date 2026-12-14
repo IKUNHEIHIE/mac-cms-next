@@ -3,8 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createHash } from "node:crypto";
 import { prisma } from "@/lib/db";
-import { getSiteContext } from "@/lib/site";
-import { CACHE_KEYS, cacheGet, cacheSet } from "@/lib/redis";
+import { getChildVodTypes, getSiteContext, getTypeById } from "@/lib/site";
+import { cacheGetOrSet, getHtmlVersion } from "@/lib/redis";
 import { typeSeoFor } from "@/lib/typeSeo";
 import { typeVodWhere, vodCardSelect } from "@/lib/vodQuery";
 import {
@@ -46,29 +46,11 @@ export default async function VodShowView({
   const activeParentId = type ? (type.typePid === 0 ? type.typeId : type.typePid) : 0;
 
   const [children, parentFromDb] = await Promise.all([
-    activeParentId > 0
-      ? prisma.type.findMany({
-          where: { typePid: activeParentId, typeStatus: 1, typeMid: 1 },
-          orderBy: { typeSort: "asc" },
-          select: { typeId: true, typeName: true, typeExtend: true },
-        })
-      : Promise.resolve([]),
+    activeParentId > 0 ? getChildVodTypes(activeParentId) : Promise.resolve([]),
     type && type.typePid > 0
       ? (() => {
           const cachedParent = types.find((t) => t.typeId === type.typePid);
-          return cachedParent
-            ? Promise.resolve(cachedParent)
-            : prisma.type.findUnique({
-                where: { typeId: type.typePid },
-                select: {
-                  typeId: true,
-                  typeName: true,
-                  typeEn: true,
-                  typePid: true,
-                  typeMid: true,
-                  typeExtend: true,
-                },
-              });
+          return cachedParent ? Promise.resolve(cachedParent) : getTypeById(type.typePid);
         })()
       : Promise.resolve(null),
   ]);
@@ -101,41 +83,60 @@ export default async function VodShowView({
   const cardSelect = vodCardSelect(playlink);
   const hotWhere: Prisma.VodWhereInput = type ? typeVodWhere(type.typeId, isParent) : { vodStatus: 1 };
 
-  const version = (await cacheGet<number | string>(CACHE_KEYS.htmlVersion)) ?? "0";
-  const queryDigest = createHash("sha1")
-    .update(JSON.stringify({ typeId, page: state.page, by: state.by, class: state.class, area: state.area, year: state.year, lang: state.lang, letter: state.letter }))
+  const version = await getHtmlVersion();
+  const filterKeyJson = JSON.stringify({
+    typeId,
+    class: state.class,
+    area: state.area,
+    year: state.year,
+    lang: state.lang,
+    letter: state.letter,
+  });
+  const filterDigest = createHash("sha1").update(filterKeyJson).digest("hex");
+  const listDigest = createHash("sha1")
+    .update(`${filterKeyJson}|${state.by}|${state.page}`)
     .digest("hex");
-  const showCacheKey = `mac:cms:show:${version}:${queryDigest}`;
-  const cached = await cacheGet<{ total: number; list: VodCardData[]; hot: VodCardData[] }>(showCacheKey);
-  let total: number;
-  let list: VodCardData[];
-  let hot: VodCardData[];
-  if (cached) {
-    total = cached.total;
-    list = cached.list;
-    hot = cached.hot;
-  } else {
-    const [nextTotal, nextList, nextHot] = await Promise.all([
-      prisma.vod.count({ where }),
-      prisma.vod.findMany({
-        where,
-        orderBy,
-        skip: (state.page - 1) * size,
-        take: size,
-        select: cardSelect,
-      }),
-      prisma.vod.findMany({
-        where: hotWhere,
-        orderBy: type ? { vodHits: "desc" } : [{ vodHitsWeek: "desc" }, { vodTime: "desc" }],
-        take: 12,
-        select: cardSelect,
-      }),
-    ]);
-    total = nextTotal;
-    list = nextList as unknown as VodCardData[];
-    hot = nextHot as unknown as VodCardData[];
-    await cacheSet(showCacheKey, { total, list, hot }, 60);
-  }
+
+  // Split cache granularity:
+  // - `hot` depends ONLY on typeId (shared across every filter combo & page)
+  // - `total` depends ONLY on filter criteria without page (shared across page 1..N)
+  // - `list` depends on filter + sort + page
+  const [list, hot] = await Promise.all([
+    cacheGetOrSet<VodCardData[]>(
+      `mac:cms:show:list:${version}:${listDigest}`,
+      120,
+      async () =>
+        (await prisma.vod.findMany({
+          where,
+          orderBy,
+          skip: (state.page - 1) * size,
+          take: size,
+          select: cardSelect,
+        })) as unknown as VodCardData[],
+    ),
+    cacheGetOrSet<VodCardData[]>(
+      `mac:cms:show:hot:${version}:${typeId}`,
+      300,
+      async () =>
+        (await prisma.vod.findMany({
+          where: hotWhere,
+          orderBy: type ? { vodHits: "desc" } : [{ vodHitsWeek: "desc" }, { vodTime: "desc" }],
+          take: 12,
+          select: cardSelect,
+        })) as unknown as VodCardData[],
+      { l1TtlMs: 15_000 },
+    ),
+  ]);
+
+  const total =
+    state.page === 1 && list.length < size
+      ? list.length
+      : await cacheGetOrSet<number>(
+          `mac:cms:show:cnt:${version}:${filterDigest}`,
+          180,
+          () => prisma.vod.count({ where }),
+          { l1TtlMs: 10_000 },
+        );
 
   const pageCount = Math.max(1, Math.ceil(total / size));
   const currentQuery: Record<string, string | undefined> = {

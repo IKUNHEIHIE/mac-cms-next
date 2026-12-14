@@ -8,10 +8,11 @@ import VodBreadcrumbs from "@/components/site/VodBreadcrumbs";
 import VodCard from "@/components/site/VodCard";
 import { parseInt32Id, parseTopicRelIds } from "@/lib/auxContent";
 import { prisma } from "@/lib/db";
+import { recordArtHit } from "@/lib/hits";
 import { fmtHits, fmtTime, stripTags, timeAgo, vodDetailLink, vodPlayLink } from "@/lib/maccms";
 import { safeHtml } from "@/lib/sanitize";
-import { getSiteContext } from "@/lib/site";
-import { VOD_RANK_SELECT, vodCardSelect } from "@/lib/vodQuery";
+import { getCachedRankVods, getSiteContext, getTypeById, getTypeNameMap } from "@/lib/site";
+import { vodCardSelect } from "@/lib/vodQuery";
 import { splitVodTags } from "@/lib/vodShowQuery";
 
 export const dynamic = "force-dynamic";
@@ -52,14 +53,9 @@ export default async function ArtDetailPage({
   const playlink = Number(settings.theme.playlink) === 1 ? 1 : 0;
   const relVodIds = parseTopicRelIds(art.artRelVod, 6);
 
-  const [, type, more, rankVods, vodTypes, relVods] = await Promise.all([
-    prisma.art.update({ where: { artId }, data: { artHits: { increment: 1 } } }),
-    art.typeId > 0
-      ? prisma.type.findUnique({
-          where: { typeId: art.typeId },
-          select: { typeId: true, typeName: true, typeStatus: true, typeMid: true },
-        })
-      : Promise.resolve(null),
+  const [, type, more, rankVods, typeMap, relVods] = await Promise.all([
+    recordArtHit(artId),
+    art.typeId > 0 ? getTypeById(art.typeId) : Promise.resolve(null),
     prisma.art.findMany({
       where: { artStatus: 1, artId: { not: artId } },
       orderBy: { artTime: "desc" },
@@ -73,16 +69,8 @@ export default async function ArtDetailPage({
         artHits: true,
       },
     }),
-    prisma.vod.findMany({
-      where: { vodStatus: 1 },
-      orderBy: [{ vodHitsWeek: "desc" }, { vodTime: "desc" }],
-      take: 10,
-      select: VOD_RANK_SELECT,
-    }),
-    prisma.type.findMany({
-      where: { typeMid: 1 },
-      select: { typeId: true, typeName: true },
-    }),
+    getCachedRankVods("week", 10),
+    getTypeNameMap(1),
     relVodIds.length
       ? prisma.vod.findMany({
           where: { vodId: { in: relVodIds }, vodStatus: 1 },
@@ -90,7 +78,6 @@ export default async function ArtDetailPage({
         })
       : Promise.resolve([]),
   ]);
-  const typeMap = new Map(vodTypes.map((t) => [t.typeId, t.typeName]));
   const rankItems = rankVods.map((v) => ({
     vodId: v.vodId,
     vodName: v.vodName,

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { isBlockedRequest } from "@/lib/extraSettings";
 import { assertFeatureEnabled } from "@/lib/siteGuards";
 import { prisma } from "@/lib/db";
+import { recordVodHit } from "@/lib/hits";
 import { currentUser } from "@/lib/user";
 
 export async function POST(request: Request) {
@@ -51,10 +52,7 @@ export async function POST(request: Request) {
     } else {
       await prisma.ulog.create({ data: { userId: user.userId, ulogMid: mid, ulogType: 4, ulogRid: rid, ulogSid: sid, ulogNid: nid, ulogTime: now } });
     }
-    await prisma.vod.update({
-      where: { vodId: rid },
-      data: { vodHits: { increment: 1 }, vodHitsDay: { increment: 1 }, vodHitsWeek: { increment: 1 }, vodHitsMonth: { increment: 1 }, vodTimeHits: now },
-    }).catch(() => {});
+    await recordVodHit(rid);
     return NextResponse.json({ code: 1, msg: "已记录观看历史" });
   }
 

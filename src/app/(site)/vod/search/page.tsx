@@ -10,9 +10,9 @@ import VodBreadcrumbs from "@/components/site/VodBreadcrumbs";
 import VodCard, { type VodCardData } from "@/components/site/VodCard";
 import { prisma } from "@/lib/db";
 import { fmtHits, stripTags, vodDetailLink, vodPlayLink, vodSubline } from "@/lib/maccms";
-import { searchVodIds } from "@/lib/searchIndex";
-import { getSiteContext } from "@/lib/site";
-import { VOD_CARD_PLAY_SELECT, VOD_RANK_SELECT, vodCardSelect } from "@/lib/vodQuery";
+import { SEARCH_COUNT_CAP, searchVodIds } from "@/lib/searchIndex";
+import { getCachedRankVods, getSiteContext, getTypeNameMap } from "@/lib/site";
+import { VOD_CARD_PLAY_SELECT, vodCardSelect } from "@/lib/vodQuery";
 import {
   buildShowTagHref,
   normalizeVodSearchParams,
@@ -31,7 +31,6 @@ const SEARCH_RESULT_SELECT = {
   vodLang: true,
   vodDirector: true,
   vodBlurb: true,
-  vodContent: true,
   vodHits: true,
 } satisfies Prisma.VodSelect;
 
@@ -58,47 +57,57 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   let results: SearchResultVod[] = [];
   let latest: VodCardData[] = [];
   let total = 0;
+  let totalCapped = false;
 
-  if (queried) {
-    const found = await searchVodIds({
-      wd,
-      klass,
-      area,
-      year,
-      skip: (page - 1) * size,
-      take: size,
-    });
-    total = found.total;
-    if (found.ids.length > 0) {
-      const rows = await prisma.vod.findMany({
-        where: { vodId: { in: found.ids } },
-        select: SEARCH_RESULT_SELECT,
-      });
-      const byId = new Map(rows.map((v) => [v.vodId, v]));
-      results = found.ids
-        .map((id) => byId.get(id))
-        .filter((v): v is SearchResultVod => Boolean(v));
-    }
-  } else {
-    latest = (await prisma.vod.findMany({
-      where: { vodStatus: 1 },
-      orderBy: { vodTime: "desc" },
-      take: 18,
-      select: vodCardSelect(playlink),
-    })) as VodCardData[];
-  }
-
-  const [rank, types] = await Promise.all([
-    prisma.vod.findMany({
-      where: { vodStatus: 1 },
-      orderBy: [{ vodHitsWeek: "desc" }, { vodTime: "desc" }],
-      take: 10,
-      select: VOD_RANK_SELECT,
-    }),
-    prisma.type.findMany({ select: { typeId: true, typeName: true } }),
+  const [mainData, rank, typeMap] = await Promise.all([
+    queried
+      ? (async () => {
+          const found = await searchVodIds({
+            wd,
+            klass,
+            area,
+            year,
+            skip: (page - 1) * size,
+            take: size,
+          });
+          if (found.ids.length === 0) {
+            return { results: [] as SearchResultVod[], latest: [] as VodCardData[], total: found.total, capped: Boolean(found.capped) };
+          }
+          const rows = await prisma.vod.findMany({
+            where: { vodId: { in: found.ids } },
+            select: SEARCH_RESULT_SELECT,
+          });
+          const byId = new Map(rows.map((v) => [v.vodId, v]));
+          return {
+            results: found.ids
+              .map((id) => byId.get(id))
+              .filter((v): v is SearchResultVod => Boolean(v)),
+            latest: [] as VodCardData[],
+            total: found.total,
+            capped: Boolean(found.capped),
+          };
+        })()
+      : prisma.vod
+          .findMany({
+            where: { vodStatus: 1 },
+            orderBy: { vodTime: "desc" },
+            take: 18,
+            select: vodCardSelect(playlink),
+          })
+          .then((rows) => ({
+            results: [] as SearchResultVod[],
+            latest: rows as VodCardData[],
+            total: 0,
+            capped: false,
+          })),
+    getCachedRankVods("week", 10),
+    getTypeNameMap(),
   ]);
 
-  const typeMap = new Map(types.map((t) => [t.typeId, t.typeName]));
+  results = mainData.results;
+  latest = mainData.latest;
+  total = mainData.total;
+  totalCapped = mainData.capped;
   const pageCount = Math.max(1, Math.ceil(total / size));
   const hotTags = (site.search_hot || "")
     .split(/[,，\r\n]+/)
@@ -135,7 +144,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           </h1>
           {queried ? (
             <span className="inline-flex items-center rounded-full border border-mx-border bg-mx-soft px-3 py-0.5 text-xs font-medium text-mx-muted tabular-nums">
-              共 <strong className="mx-1 font-semibold text-mx-accent">{total}</strong> 条结果
+              共 <strong className="mx-1 font-semibold text-mx-accent">{totalCapped ? `${SEARCH_COUNT_CAP}+` : total}</strong> 条结果
             </span>
           ) : null}
         </div>
@@ -201,7 +210,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
                   const playHref = vodPlayLink(v);
                   const detailHref = vodDetailLink(v);
                   const subline = vodSubline(v);
-                  const summary = stripTags(v.vodBlurb || v.vodContent || "") || "暂无剧情简介";
+                  const summary = stripTags(v.vodBlurb || "") || "暂无剧情简介";
                   const hasScore = typeof v.vodScore === "number" && v.vodScore > 0;
 
                   return (

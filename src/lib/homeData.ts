@@ -4,8 +4,8 @@ import type { VodCardData } from "../components/site/VodCard";
 import { prisma } from "./db";
 import { vodDetailLink, vodLink, vodPlayLink, vodSubline } from "./maccms";
 import type { Settings } from "./settings";
-import type { SiteType } from "./site";
-import { VOD_BANNER_SELECT, VOD_RANK_SELECT, VOD_TOP_SELECT, typeVodWhere, vodCardSelect } from "./vodQuery";
+import { getTypeNameMap, type SiteType } from "./site";
+import { VOD_BANNER_SELECT, VOD_RANK_SELECT, VOD_TOP_SELECT, slimVodCard, typeVodWhere, vodCardSelect } from "./vodQuery";
 
 export type HomeDb = {
   vod: {
@@ -335,18 +335,24 @@ export async function loadHomeData(
   const cardSelect = vodCardSelect(playlink);
   const todayStart = Math.floor(new Date().setHours(0, 0, 0, 0) / 1000);
 
+  const sectionIndexById = new Map(sectionTypes.map((t, idx) => [t.typeId, idx]));
+  const extraNewTabTypes = showNewTabs
+    ? navTabTypes.filter((t) => !(homeNum >= 12 && sectionIndexById.has(t.typeId)))
+    : [];
+
   const [
     bannerItems,
     hot,
     hotLinks,
     todayCount,
     yugaoData,
-    allTypeNames,
+    typeMap,
     sectionLists,
     sectionRanks,
     topics,
     arts,
-    newTabs,
+    allNewVods,
+    extraNewTabLists,
     links,
   ] = await Promise.all([
     bannerEnabled ? loadBannerItems(db, slideLevel, slideNum, playlink) : Promise.resolve([]),
@@ -364,8 +370,12 @@ export async function loadHomeData(
       ? loadYugao(db, types, yugaoTypeId, playlink)
       : Promise.resolve({ items: [] as VodCardData[], title: "新片预告", moreHref: "/vod/show" }),
     showRankSide
-      ? db.type.findMany({ select: { typeId: true, typeName: true } })
-      : Promise.resolve([]),
+      ? db === prisma
+        ? getTypeNameMap()
+        : db.type
+            .findMany({ select: { typeId: true, typeName: true } })
+            .then((rows) => new Map(rows.map((t) => [t.typeId, t.typeName])))
+      : Promise.resolve(new Map<number, string>()),
     Promise.all(
       sectionTypes.map((type) =>
         db.vod.findMany({
@@ -408,33 +418,24 @@ export async function loadHomeData(
       : Promise.resolve([]),
     showArtHome ? loadArts(db, articleTypeId) : Promise.resolve([]),
     showNewTabs
-      ? Promise.all([
-          db.vod
-            .findMany({
-              where: { vodStatus: 1 },
+      ? db.vod.findMany({
+          where: { vodStatus: 1 },
+          orderBy: { vodTime: "desc" },
+          take: 12,
+          select: cardSelect,
+        })
+      : Promise.resolve([]),
+    extraNewTabTypes.length > 0
+      ? Promise.all(
+          extraNewTabTypes.map((t) =>
+            db.vod.findMany({
+              where: { vodStatus: 1, typeId1: t.typeId },
               orderBy: { vodTime: "desc" },
               take: 12,
               select: cardSelect,
-            })
-            .then((vods): HomeNewTab => ({ id: 0, label: "全部", href: "/vod/show", vods })),
-          ...navTabTypes.map((t) =>
-            db.vod
-              .findMany({
-                where: { vodStatus: 1, typeId1: t.typeId },
-                orderBy: { vodTime: "desc" },
-                take: 12,
-                select: cardSelect,
-              })
-              .then(
-                (vods): HomeNewTab => ({
-                  id: t.typeId,
-                  label: t.typeName,
-                  href: `/vod/show/${t.typeId}`,
-                  vods,
-                }),
-              ),
+            }),
           ),
-        ])
+        )
       : Promise.resolve([]),
     db.link.findMany({
       orderBy: { linkSort: "asc" },
@@ -443,7 +444,26 @@ export async function loadHomeData(
     }),
   ]);
 
-  const typeMap = new Map(allTypeNames.map((t) => [t.typeId, t.typeName]));
+  const extraNewTabById = new Map(extraNewTabTypes.map((t, idx) => [t.typeId, extraNewTabLists[idx] ?? []]));
+  const newTabs: HomeNewTab[] = showNewTabs
+    ? [
+        { id: 0, label: "全部", href: "/vod/show", vods: allNewVods.map(slimVodCard) },
+        ...navTabTypes.map((t): HomeNewTab => {
+          const secIdx = sectionIndexById.get(t.typeId);
+          const rawVods =
+            secIdx !== undefined && homeNum >= 12
+              ? (sectionLists[secIdx] ?? []).slice(0, 12)
+              : (extraNewTabById.get(t.typeId) ?? []);
+          return {
+            id: t.typeId,
+            label: t.typeName,
+            href: `/vod/show/${t.typeId}`,
+            vods: rawVods.map(slimVodCard),
+          };
+        }),
+      ]
+    : [];
+
   const sections: HomeSection[] = sectionTypes.map((type, idx) => ({
     type,
     list: sectionLists[idx] ?? [],

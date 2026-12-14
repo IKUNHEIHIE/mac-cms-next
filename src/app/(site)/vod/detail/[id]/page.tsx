@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import AdSlot from "@/components/site/AdSlot";
 import CommentBox, { type CommentRow } from "@/components/site/CommentBox";
 import FavButton from "@/components/site/FavButton";
@@ -23,8 +24,8 @@ import {
   vodPlayLink,
   vodSubline,
 } from "@/lib/maccms";
-import { getSiteContext } from "@/lib/site";
-import { VOD_RANK_SELECT, vodCardSelect } from "@/lib/vodQuery";
+import { getCachedRankVods, getSiteContext, getTypeById, getTypeNameMap } from "@/lib/site";
+import { vodCardSelect } from "@/lib/vodQuery";
 import {
   buildShowTagHref,
   parsePlotEpisodes,
@@ -33,6 +34,8 @@ import {
 } from "@/lib/vodShowQuery";
 
 export const dynamic = "force-dynamic";
+
+const getVodById = cache((vodId: number) => prisma.vod.findUnique({ where: { vodId } }));
 
 export async function generateMetadata({
   params,
@@ -43,7 +46,7 @@ export async function generateMetadata({
   const vodId = parsePositiveId(id);
   if (!vodId) return { title: "影片详情" };
 
-  const vod = await prisma.vod.findUnique({ where: { vodId } });
+  const vod = await getVodById(vodId);
   if (!vod) return { title: "影片详情" };
 
   return {
@@ -61,7 +64,7 @@ export default async function VodDetailPage({
   const vodId = parsePositiveId(id);
   if (!vodId) notFound();
 
-  const vod = await prisma.vod.findUnique({ where: { vodId } });
+  const vod = await getVodById(vodId);
   if (!vod) notFound();
 
   const [{ settings, types }, extra, session] = await Promise.all([
@@ -75,21 +78,16 @@ export default async function VodDetailPage({
   const showUser = Number(site.user_status) === 1;
   const showComments = Number(site.comment_status) === 1 && Number(theme.comments) === 1;
 
-  const [type, related, rankVods, allTypes, comments, user, favRow] = await Promise.all([
-    prisma.type.findUnique({ where: { typeId: vod.typeId } }),
+  const [type, related, rankVods, typeMap, comments, user, favRow] = await Promise.all([
+    getTypeById(vod.typeId),
     prisma.vod.findMany({
       where: { typeId: vod.typeId, vodId: { not: vod.vodId }, vodStatus: 1 },
       orderBy: { vodTime: "desc" },
       take: 12,
       select: vodCardSelect(playlink),
     }),
-    prisma.vod.findMany({
-      where: { vodStatus: 1 },
-      orderBy: { vodHits: "desc" },
-      take: 10,
-      select: VOD_RANK_SELECT,
-    }),
-    prisma.type.findMany({ select: { typeId: true, typeName: true } }),
+    getCachedRankVods("all", 10),
+    getTypeNameMap(),
     showComments
       ? prisma.comment.findMany({
           where: { commentMid: 1, commentRid: vod.vodId, commentStatus: 1 },
@@ -113,14 +111,9 @@ export default async function VodDetailPage({
 
   const parentType =
     type && type.typePid > 0
-      ? types.find((t) => t.typeId === type.typePid) ??
-        (await prisma.type.findUnique({
-          where: { typeId: type.typePid },
-          select: { typeId: true, typeName: true },
-        }))
+      ? types.find((t) => t.typeId === type.typePid) ?? (await getTypeById(type.typePid))
       : null;
 
-  const typeMap = new Map(allTypes.map((t) => [t.typeId, t.typeName]));
   const sources = parsePlaySources(vod, extra.players);
   const firstPlayHref = vodPlayLink(vod);
   const playCount = sources.reduce((n, s) => n + s.urls.length, 0);

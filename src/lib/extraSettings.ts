@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { cache } from "react";
 import { prisma } from "./db";
-import { CACHE_KEYS, bumpPublicCacheVersion, cacheDel, cacheGet, cacheSet } from "./redis";
+import { CACHE_KEYS, bumpPublicCacheVersion, cacheDel, cacheGetOrSet } from "./redis";
 
 export type AdSlotConfig = {
   enabled: number;
@@ -157,16 +157,21 @@ function mergeExtra(base: ExtraSettings, patch: Partial<ExtraSettings> | undefin
 }
 
 async function loadExtra(): Promise<ExtraSettings> {
-  const cached = await cacheGet<ExtraSettings>(CACHE_KEYS.extra);
+  const cached = await cacheGetOrSet<ExtraSettings | null>(
+    CACHE_KEYS.extra,
+    3600,
+    async () => {
+      try {
+        const row = await prisma.setting.findUnique({ where: { key: "extra" } });
+        return row ? mergeExtra(defaultExtra, JSON.parse(row.value) as Partial<ExtraSettings>) : defaultExtra;
+      } catch {
+        return null;
+      }
+    },
+    { l1TtlMs: 5000 },
+  );
   if (cached?.ads && cached.safety) return cached;
-  try {
-    const row = await prisma.setting.findUnique({ where: { key: "extra" } });
-    const result = row ? mergeExtra(defaultExtra, JSON.parse(row.value) as Partial<ExtraSettings>) : defaultExtra;
-    await cacheSet(CACHE_KEYS.extra, result, 3600);
-    return result;
-  } catch {
-    return defaultExtra;
-  }
+  return defaultExtra;
 }
 
 export async function markTimingRun(ids: string[], when = Math.floor(Date.now() / 1000)) {

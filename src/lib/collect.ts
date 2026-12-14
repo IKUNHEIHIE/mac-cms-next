@@ -324,7 +324,7 @@ export async function importTypes(api = LZ_API, format: CollectFormat = "auto") 
       typeExtend: extend,
     },
   });
-  await Promise.all([cacheDel(CACHE_KEYS.navTypes), bumpPublicCacheVersion()]);
+  await Promise.all([cacheDel(CACHE_KEYS.navTypes, CACHE_KEYS.allTypes), bumpPublicCacheVersion()]);
   return { count: classes.length + 1, parents };
 }
 

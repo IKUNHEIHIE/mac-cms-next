@@ -68,10 +68,14 @@ export function parsePlaySources(
 }
 
 export function vodPlayLink(vod: Pick<VodLike, "vodId" | "vodPlayFrom" | "vodPlayUrl">) {
-  const sources = parsePlaySources(vod);
-  const media = sources.find((s) => s.urls.some((u) => /\.(m3u8|mp4)(\?|$)/i.test(u.url)));
-  const sid = (media || sources[0])?.sid || 1;
-  return `/vod/play/${vod.vodId}/${sid}/1`;
+  if (vod.vodPlayUrl || vod.vodPlayFrom) {
+    const sources = parsePlaySources(vod);
+    const media = sources.find((s) => s.urls.some((u) => /\.(m3u8|mp4)(\?|$)/i.test(u.url)));
+    const sid = (media || sources[0])?.sid || 1;
+    return `/vod/play/${vod.vodId}/${sid}/1`;
+  }
+  // sid=0 defers preferred m3u8/mp4 source resolution to the play page without querying vodPlayUrl on list pages
+  return `/vod/play/${vod.vodId}/0/1`;
 }
 
 export function vodDetailLink(vod: Pick<VodLike, "vodId">) {

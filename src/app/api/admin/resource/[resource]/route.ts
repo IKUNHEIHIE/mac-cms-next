@@ -98,7 +98,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ res
     const row = await delegate(def.model).create({ data });
     if (def.key === "vod") await syncVodSearchIds([Number(row[def.idField])]).catch(() => {});
     await bumpPublicCacheVersion();
-    if (def.key === "type") await cacheDel(CACHE_KEYS.navTypes);
+    if (def.key === "type") await cacheDel(CACHE_KEYS.navTypes, CACHE_KEYS.allTypes);
     return NextResponse.json({ code: 1, msg: "创建成功", row });
   } catch (e) {
     return NextResponse.json({ code: 0, msg: e instanceof Error ? e.message : "创建失败" }, { status: 400 });
@@ -118,7 +118,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ reso
     const row = await delegate(def.model).update({ where: { [def.idField]: id }, data });
     if (def.key === "vod") await syncVodSearchIds([id]).catch(() => {});
     await bumpPublicCacheVersion();
-    if (def.key === "type") await cacheDel(CACHE_KEYS.navTypes);
+    if (def.key === "type") await cacheDel(CACHE_KEYS.navTypes, CACHE_KEYS.allTypes);
     return NextResponse.json({ code: 1, msg: "保存成功", row });
   } catch (e) {
     return NextResponse.json({ code: 0, msg: e instanceof Error ? e.message : "保存失败" }, { status: 400 });
@@ -144,7 +144,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ r
     await delegate(def.model).delete({ where: { [def.idField]: id } });
     if (def.key === "vod") await removeVodSearchIds([id]).catch(() => {});
     await bumpPublicCacheVersion();
-    if (def.key === "type") await cacheDel(CACHE_KEYS.navTypes);
+    if (def.key === "type") await cacheDel(CACHE_KEYS.navTypes, CACHE_KEYS.allTypes);
     return NextResponse.json({ code: 1, msg: "已删除" });
   } catch (e) {
     return NextResponse.json({ code: 0, msg: e instanceof Error ? e.message : "删除失败" }, { status: 400 });
