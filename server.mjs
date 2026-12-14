@@ -32,7 +32,7 @@ const EXTRA_KEY = "mac:cms:extra";
 const ADMIN_PATH_KEY = "mac:cms:admin-path";
 const RESERVED_ADMIN_PATHS = ["/api", "/api.php", "/vod", "/user", "/art", "/topic", "/map", "/label", "/search", "/gbook", "/website", "/manga", "/actor", "/role", "/rss", "/media", "/player", "/theme", "/_next", "/favicon.ico", "/robots.txt", "/sitemap.xml"];
 let adminPathCache = { value: "/admin", at: 0 };
-const MAX_BODY = 768 * 1024;
+const MAX_BODY = 2 * 1024 * 1024;
 
 const SKIP_PREFIXES = ["/admin", "/api", "/user", "/media", "/player", "/_next", "/theme", "/rss"];
 
