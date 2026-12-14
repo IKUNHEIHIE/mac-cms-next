@@ -382,6 +382,11 @@ async function warmPages() {
   const paths = [
     "/",
     "/vod/show",
+    "/vod/show/1",
+    "/vod/show/2",
+    "/vod/show/3",
+    "/vod/show/4",
+    "/vod/show/36",
     "/map",
     "/label/rank",
     "/label/update",
