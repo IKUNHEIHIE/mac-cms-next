@@ -283,14 +283,20 @@ export async function rebuildVodSearchIndex(onProgress?: (processed: number) => 
       onProgress?.(processed);
     }
 
-    // 3) Build clustered PK + secondary indexes via single external merge-sort pass
+    // 3) Build clustered PK + secondary indexes one-by-one so small-RAM hosts never double-allocate sort buffers
     await prisma.$executeRawUnsafe(
-      "ALTER TABLE mac_vod_ngram_new ADD PRIMARY KEY (gram, vod_time, vod_id), ADD KEY idx_vod_id (vod_id)",
+      "ALTER TABLE mac_vod_ngram_new ADD PRIMARY KEY (gram, vod_time, vod_id)",
+    );
+    await prisma.$executeRawUnsafe(
+      "ALTER TABLE mac_vod_ngram_new ADD KEY idx_vod_id (vod_id)",
+    );
+    await prisma.$executeRawUnsafe(
+      "ALTER TABLE mac_vod_tag_new ADD PRIMARY KEY (kind, tag, vod_id)",
     );
     await prisma.$executeRawUnsafe(`ALTER TABLE mac_vod_tag_new
-      ADD PRIMARY KEY (kind, tag, vod_id),
       ADD KEY idx_tag_t1_time (kind, tag, type_id_1, vod_time, vod_id),
-      ADD KEY idx_tag_t_time (kind, tag, type_id, vod_time, vod_id),
+      ADD KEY idx_tag_t_time (kind, tag, type_id, vod_time, vod_id)`);
+    await prisma.$executeRawUnsafe(`ALTER TABLE mac_vod_tag_new
       ADD KEY idx_tag_time (kind, tag, vod_time, vod_id),
       ADD KEY idx_tag_t1_hits (kind, tag, type_id_1, vod_hits, vod_id),
       ADD KEY idx_tag_t1_score (kind, tag, type_id_1, vod_score, vod_id),
@@ -352,18 +358,21 @@ async function orderBigramsBySelectivity(grams: number[]): Promise<number[] | nu
   const unions = Prisma.join(
     sample.map((g, idx) => {
       const lit = Prisma.raw(g.toString());
-      return Prisma.sql`SELECT ${idx} AS idx, COUNT(*) AS c FROM (SELECT 1 FROM mac_vod_ngram WHERE gram = ${lit} LIMIT 500) t`;
+      const idxLit = Prisma.raw(String(idx));
+      return Prisma.sql`SELECT ${idxLit} AS idx, COUNT(*) AS c FROM (SELECT 1 FROM mac_vod_ngram WHERE gram = ${lit} LIMIT 500) t`;
     }),
     " UNION ALL ",
   );
-  const rows = await prisma.$queryRaw<{ idx: number; c: bigint }[]>(unions);
+  const rows = await prisma.$queryRaw<{ idx: number | bigint; c: number | bigint }[]>(unions);
   const counts = new Map<number, number>();
-  for (const r of rows) {
-    const c = Number(r.c || 0);
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    const c = Number(r.c ?? 0);
     if (c === 0) return null;
-    counts.set(Number(r.idx), c);
+    const rawIdx = Number(r.idx);
+    const key = Number.isInteger(rawIdx) && rawIdx >= 0 && rawIdx < sample.length ? rawIdx : i;
+    counts.set(key, c);
   }
-  if (counts.size < sample.length) return null;
   return sample
     .map((g, idx) => ({ g, c: counts.get(idx) ?? 500 }))
     .sort((a, b) => a.c - b.c)
@@ -623,22 +632,26 @@ export async function queryShowTagIds(params: {
   if (tags.length > 1) {
     const probes = Prisma.join(
       tags.map((t, idx) => {
+        const idxLit = Prisma.raw(String(idx));
         const typeFilter =
           params.typeId > 0
             ? params.isParent
               ? Prisma.sql`AND type_id_1 = ${params.typeId}`
               : Prisma.sql`AND type_id = ${params.typeId}`
             : Prisma.empty;
-        return Prisma.sql`SELECT ${idx} AS idx, COUNT(*) AS c FROM (SELECT 1 FROM mac_vod_tag WHERE kind = ${t.kind} AND tag = ${t.tag} ${typeFilter} LIMIT 500) p`;
+        return Prisma.sql`SELECT ${idxLit} AS idx, COUNT(*) AS c FROM (SELECT 1 FROM mac_vod_tag WHERE kind = ${t.kind} AND tag = ${t.tag} ${typeFilter} LIMIT 500) p`;
       }),
       " UNION ALL ",
     );
-    const rows = await prisma.$queryRaw<{ idx: number; c: bigint }[]>(probes);
+    const rows = await prisma.$queryRaw<{ idx: number | bigint; c: number | bigint }[]>(probes);
     const counts = new Map<number, number>();
-    for (const r of rows) {
-      const c = Number(r.c || 0);
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      const c = Number(r.c ?? 0);
       if (c === 0) return { ids: [], total: 0 };
-      counts.set(Number(r.idx), c);
+      const rawIdx = Number(r.idx);
+      const key = Number.isInteger(rawIdx) && rawIdx >= 0 && rawIdx < tags.length ? rawIdx : i;
+      counts.set(key, c);
     }
     ordered = tags
       .map((t, idx) => ({ t, c: counts.get(idx) ?? 500 }))
