@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { vodPlayLink } from "../src/lib/maccms";
+import { extractBigramCodes, extractVodBigrams, extractVodTags, packBigram, TAG_KIND } from "../src/lib/ngram";
 import { slimVodCard } from "../src/lib/vodQuery";
 import { l1Del, l1Get, l1Set, singleflight } from "../src/lib/redis";
 import { defaultSettings, normalizeThemeConfig, type Settings } from "../src/lib/settings";
@@ -112,4 +113,52 @@ test("loadHomeData reuses sectionLists for overlapping navTabTypes without dupli
   assert.deepEqual(typeId1Queries.sort((a, b) => a - b), [1, 2, 3, 4]);
   assert.equal(data.newTabs.length, 5);
   assert.equal(data.newTabs[1].vods[0]?.vodId, 1);
+});
+
+test("extractBigramCodes packs CJK and ASCII bigrams losslessly with NFKC normalization", () => {
+  const grams = extractBigramCodes("黑帮恋事多");
+  assert.equal(grams.length, 4);
+  assert.equal(grams[0], packBigram("黑".codePointAt(0)!, "帮".codePointAt(0)!));
+  assert.equal(grams[3], packBigram("事".codePointAt(0)!, "多".codePointAt(0)!));
+
+  // Case-insensitive & fullwidth NFKC normalization
+  assert.deepEqual(extractBigramCodes("ＡＢＣ"), extractBigramCodes("abc"));
+  // Punctuation splits runs cleanly without bridging across words
+  assert.deepEqual(extractBigramCodes("战狼·2026"), [
+    ...extractBigramCodes("战狼"),
+    ...extractBigramCodes("2026"),
+  ]);
+  // 1-char query returns empty array (triggers fallback)
+  assert.deepEqual(extractBigramCodes("狼"), []);
+});
+
+test("extractVodBigrams prioritizes title and caps total tokens", () => {
+  const grams = extractVodBigrams(
+    {
+      vodName: "战狼",
+      vodActor: "吴京,余男,斯科特阿金斯,倪大红,石兆琪,周晓鸥,房子斌",
+      vodDirector: "吴京",
+    },
+    10,
+  );
+  assert.equal(grams.length, 10);
+  assert.equal(grams[0], packBigram("战".codePointAt(0)!, "狼".codePointAt(0)!));
+  assert.equal(new Set(grams).size, grams.length);
+});
+
+test("extractVodTags splits, deduplicates, and categorizes class/area/lang tags", () => {
+  const tags = extractVodTags({
+    vodClass: "动作, 科幻/动作，喜剧",
+    vodArea: "中国大陆 / 香港",
+    vodLang: "国语,粤语",
+  });
+  assert.deepEqual(tags, [
+    { kind: TAG_KIND.class, tag: "动作" },
+    { kind: TAG_KIND.class, tag: "科幻" },
+    { kind: TAG_KIND.class, tag: "喜剧" },
+    { kind: TAG_KIND.area, tag: "中国大陆" },
+    { kind: TAG_KIND.area, tag: "香港" },
+    { kind: TAG_KIND.lang, tag: "国语" },
+    { kind: TAG_KIND.lang, tag: "粤语" },
+  ]);
 });

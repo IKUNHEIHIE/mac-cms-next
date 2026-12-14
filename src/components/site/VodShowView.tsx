@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createHash } from "node:crypto";
 import { prisma } from "@/lib/db";
+import { queryShowTagIds } from "@/lib/searchIndex";
 import { getChildVodTypes, getSiteContext, getTypeById } from "@/lib/site";
 import { cacheGetOrSet, getHtmlVersion } from "@/lib/redis";
 import { typeSeoFor } from "@/lib/typeSeo";
@@ -96,24 +97,75 @@ export default async function VodShowView({
   const listDigest = createHash("sha1")
     .update(`${filterKeyJson}|${state.by}|${state.page}`)
     .digest("hex");
+  const skip = (state.page - 1) * size;
 
-  // Split cache granularity:
+  // Split cache granularity + P2 tag-index fast path + deferred join for deep pages:
   // - `hot` depends ONLY on typeId (shared across every filter combo & page)
-  // - `total` depends ONLY on filter criteria without page (shared across page 1..N)
-  // - `list` depends on filter + sort + page
-  const [list, hot] = await Promise.all([
-    cacheGetOrSet<VodCardData[]>(
-      `mac:cms:show:list:${version}:${listDigest}`,
-      120,
-      async () =>
-        (await prisma.vod.findMany({
-          where,
-          orderBy,
-          skip: (state.page - 1) * size,
-          take: size,
+  // - When `class`/`area`/`lang` is active and `mac_vod_tag` is ready, use indexed tag lookup
+  // - Otherwise use deferred join (covering index -> IDs -> batch fetch) when `skip >= 144`
+  const [pageData, hot] = await Promise.all([
+    (async (): Promise<{ list: VodCardData[]; total: number | null }> => {
+      const tagRes = await queryShowTagIds({
+        typeId,
+        isParent,
+        klass: state.class,
+        area: state.area,
+        year: state.year,
+        lang: state.lang,
+        letter: state.letter,
+        by: state.by,
+        skip,
+        take: size,
+        version,
+      });
+      if (tagRes) {
+        if (tagRes.ids.length === 0) return { list: [], total: tagRes.total };
+        const rows = await prisma.vod.findMany({
+          where: { vodId: { in: tagRes.ids } },
           select: cardSelect,
-        })) as unknown as VodCardData[],
-    ),
+        });
+        const byId = new Map(rows.map((v) => [v.vodId, v]));
+        const ordered = tagRes.ids
+          .map((id) => byId.get(id))
+          .filter((v): v is NonNullable<typeof v> => Boolean(v));
+        return { list: ordered as unknown as VodCardData[], total: tagRes.total };
+      }
+
+      const listRows = await cacheGetOrSet<VodCardData[]>(
+        `mac:cms:show:list:${version}:${listDigest}`,
+        120,
+        async () => {
+          if (skip >= 144) {
+            // Deferred join: scan covering index for 36 IDs first, avoiding full-row lookups for skipped rows
+            const idRows = await prisma.vod.findMany({
+              where,
+              orderBy,
+              skip,
+              take: size,
+              select: { vodId: true },
+            });
+            if (idRows.length === 0) return [];
+            const ids = idRows.map((r) => r.vodId);
+            const rows = await prisma.vod.findMany({
+              where: { vodId: { in: ids } },
+              select: cardSelect,
+            });
+            const byId = new Map(rows.map((v) => [v.vodId, v]));
+            return ids
+              .map((id) => byId.get(id))
+              .filter((v): v is NonNullable<typeof v> => Boolean(v)) as unknown as VodCardData[];
+          }
+          return (await prisma.vod.findMany({
+            where,
+            orderBy,
+            skip,
+            take: size,
+            select: cardSelect,
+          })) as unknown as VodCardData[];
+        },
+      );
+      return { list: listRows, total: null };
+    })(),
     cacheGetOrSet<VodCardData[]>(
       `mac:cms:show:hot:${version}:${typeId}`,
       300,
@@ -128,15 +180,18 @@ export default async function VodShowView({
     ),
   ]);
 
+  const list = pageData.list;
   const total =
-    state.page === 1 && list.length < size
-      ? list.length
-      : await cacheGetOrSet<number>(
-          `mac:cms:show:cnt:${version}:${filterDigest}`,
-          180,
-          () => prisma.vod.count({ where }),
-          { l1TtlMs: 10_000 },
-        );
+    pageData.total !== null
+      ? pageData.total
+      : state.page === 1 && list.length < size
+        ? list.length
+        : await cacheGetOrSet<number>(
+            `mac:cms:show:cnt:${version}:${filterDigest}`,
+            180,
+            () => prisma.vod.count({ where }),
+            { l1TtlMs: 10_000 },
+          );
 
   const pageCount = Math.max(1, Math.ceil(total / size));
   const currentQuery: Record<string, string | undefined> = {
