@@ -66,25 +66,38 @@ const VOD_INDEX_SELECT = {
   vodLang: true,
 } satisfies Prisma.VodSelect;
 
-function ngramTableDdl(tableName: string, withSecondary = true) {
+function ngramTableDdl(tableName: string, mode: "full" | "staging" = "full") {
+  if (mode === "staging") {
+    return `CREATE TABLE IF NOT EXISTS ${tableName} (
+      gram BIGINT UNSIGNED NOT NULL,
+      vod_time INT NOT NULL DEFAULT 0,
+      vod_id INT NOT NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`;
+  }
   return `CREATE TABLE IF NOT EXISTS ${tableName} (
     gram BIGINT UNSIGNED NOT NULL,
     vod_time INT NOT NULL DEFAULT 0,
     vod_id INT NOT NULL,
-    PRIMARY KEY (gram, vod_time, vod_id)${withSecondary ? ",\n    KEY idx_vod_id (vod_id)" : ""}
+    PRIMARY KEY (gram, vod_time, vod_id),
+    KEY idx_vod_id (vod_id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`;
 }
 
-function tagTableDdl(tableName: string, withSecondary = true) {
-  const secondary = withSecondary
-    ? `,
-    KEY idx_tag_t1_time (kind, tag, type_id_1, vod_time, vod_id),
-    KEY idx_tag_t_time (kind, tag, type_id, vod_time, vod_id),
-    KEY idx_tag_time (kind, tag, vod_time, vod_id),
-    KEY idx_tag_t1_hits (kind, tag, type_id_1, vod_hits, vod_id),
-    KEY idx_tag_t1_score (kind, tag, type_id_1, vod_score, vod_id),
-    KEY idx_vod_id (vod_id)`
-    : "";
+function tagTableDdl(tableName: string, mode: "full" | "staging" = "full") {
+  if (mode === "staging") {
+    return `CREATE TABLE IF NOT EXISTS ${tableName} (
+      kind TINYINT NOT NULL,
+      tag VARCHAR(32) NOT NULL,
+      type_id_1 INT NOT NULL DEFAULT 0,
+      type_id INT NOT NULL DEFAULT 0,
+      vod_year VARCHAR(16) NOT NULL DEFAULT '',
+      vod_letter CHAR(1) NOT NULL DEFAULT '',
+      vod_time INT NOT NULL DEFAULT 0,
+      vod_hits INT NOT NULL DEFAULT 0,
+      vod_score DECIMAL(3,1) NOT NULL DEFAULT 0.0,
+      vod_id INT NOT NULL
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
+  }
   return `CREATE TABLE IF NOT EXISTS ${tableName} (
     kind TINYINT NOT NULL,
     tag VARCHAR(32) NOT NULL,
@@ -96,7 +109,13 @@ function tagTableDdl(tableName: string, withSecondary = true) {
     vod_hits INT NOT NULL DEFAULT 0,
     vod_score DECIMAL(3,1) NOT NULL DEFAULT 0.0,
     vod_id INT NOT NULL,
-    PRIMARY KEY (kind, tag, vod_id)${secondary}
+    PRIMARY KEY (kind, tag, vod_id),
+    KEY idx_tag_t1_time (kind, tag, type_id_1, vod_time, vod_id),
+    KEY idx_tag_t_time (kind, tag, type_id, vod_time, vod_id),
+    KEY idx_tag_time (kind, tag, vod_time, vod_id),
+    KEY idx_tag_t1_hits (kind, tag, type_id_1, vod_hits, vod_id),
+    KEY idx_tag_t1_score (kind, tag, type_id_1, vod_score, vod_id),
+    KEY idx_vod_id (vod_id)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`;
 }
 
@@ -110,31 +129,32 @@ export async function ensureVodSearchIndex() {
     PRIMARY KEY (vod_id),
     KEY mac_vod_search_idx_status_time (vod_status, vod_time)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
-  await prisma.$executeRawUnsafe(ngramTableDdl("mac_vod_ngram", true));
-  await prisma.$executeRawUnsafe(tagTableDdl("mac_vod_tag", true));
+  await prisma.$executeRawUnsafe(ngramTableDdl("mac_vod_ngram", "full"));
+  await prisma.$executeRawUnsafe(tagTableDdl("mac_vod_tag", "full"));
 }
 
-async function insertNgramBatch(tableName: string, rows: VodIndexSourceRow[]) {
+async function insertNgramBatch(tableName: string, rows: VodIndexSourceRow[], useIgnore = true) {
   const tuples: string[] = [];
   for (const v of rows) {
     if (v.vodStatus !== 1) continue;
     const vodId = Math.trunc(v.vodId);
     const vodTime = Math.trunc(v.vodTime || 0);
-    const grams = extractVodBigrams(v, 64);
+    const grams = extractVodBigrams(v, 32);
     for (const g of grams) {
       tuples.push(`(${g.toString()},${vodTime},${vodId})`);
     }
   }
-  const CHUNK = 4000;
+  const CHUNK = 8000;
+  const verb = useIgnore ? "INSERT IGNORE INTO" : "INSERT INTO";
   for (let i = 0; i < tuples.length; i += CHUNK) {
     const slice = tuples.slice(i, i + CHUNK).join(",");
     await prisma.$executeRawUnsafe(
-      `INSERT IGNORE INTO ${tableName} (gram, vod_time, vod_id) VALUES ${slice}`,
+      `${verb} ${tableName} (gram, vod_time, vod_id) VALUES ${slice}`,
     );
   }
 }
 
-async function insertTagBatch(tableName: string, rows: VodIndexSourceRow[]) {
+async function insertTagBatch(tableName: string, rows: VodIndexSourceRow[], useIgnore = true) {
   type TagRow = {
     kind: TagKind;
     tag: string;
@@ -169,8 +189,9 @@ async function insertTagBatch(tableName: string, rows: VodIndexSourceRow[]) {
       });
     }
   }
-  const CHUNK = 500;
+  const CHUNK = 1000;
   const tableRef = Prisma.raw(tableName);
+  const verb = Prisma.raw(useIgnore ? "INSERT IGNORE INTO" : "INSERT INTO");
   for (let i = 0; i < items.length; i += CHUNK) {
     const slice = items.slice(i, i + CHUNK);
     const values = Prisma.join(
@@ -180,7 +201,7 @@ async function insertTagBatch(tableName: string, rows: VodIndexSourceRow[]) {
       ),
     );
     await prisma.$executeRaw(
-      Prisma.sql`INSERT IGNORE INTO ${tableRef} (kind, tag, type_id_1, type_id, vod_year, vod_letter, vod_time, vod_hits, vod_score, vod_id) VALUES ${values}`,
+      Prisma.sql`${verb} ${tableRef} (kind, tag, type_id_1, type_id, vod_year, vod_letter, vod_time, vod_hits, vod_score, vod_id) VALUES ${values}`,
     );
   }
 }
@@ -231,20 +252,20 @@ export async function rebuildVodSearchIndex(onProgress?: (processed: number) => 
   return withRedisLock("mac:cms:search-rebuild-lock", 900, async () => {
     await ensureVodSearchIndex();
 
-    // 1) Rebuild compact fallback table mac_vod_search_idx
-    await prisma.$executeRaw`DELETE FROM mac_vod_search_idx`;
+    // 1) Rebuild compact fallback table mac_vod_search_idx via TRUNCATE (zero undo log)
+    await prisma.$executeRawUnsafe("TRUNCATE TABLE mac_vod_search_idx");
     await prisma.$executeRaw`INSERT INTO mac_vod_search_idx (vod_id, vod_status, vod_time, hay, meta)
       SELECT vod_id, vod_status, vod_time,
         LOWER(CONCAT_WS(CHAR(1), COALESCE(vod_name,''), COALESCE(vod_sub,''), COALESCE(vod_actor,''), COALESCE(vod_director,''), COALESCE(vod_blurb,''))),
         LOWER(CONCAT_WS(CHAR(1), COALESCE(vod_class,''), COALESCE(vod_area,''), COALESCE(vod_year,'')))
       FROM mac_vod`;
 
-    // 2) Create fresh staging tables without secondary indexes for fast bulk insert
+    // 2) Create indexless staging tables for 100% sequential append bulk load
     await prisma.$executeRawUnsafe("DROP TABLE IF EXISTS mac_vod_ngram_new, mac_vod_ngram_old, mac_vod_tag_new, mac_vod_tag_old");
-    await prisma.$executeRawUnsafe(ngramTableDdl("mac_vod_ngram_new", false));
-    await prisma.$executeRawUnsafe(tagTableDdl("mac_vod_tag_new", false));
+    await prisma.$executeRawUnsafe(ngramTableDdl("mac_vod_ngram_new", "staging"));
+    await prisma.$executeRawUnsafe(tagTableDdl("mac_vod_tag_new", "staging"));
 
-    const BATCH_SIZE = 2000;
+    const BATCH_SIZE = 3000;
     let lastId = 0;
     let processed = 0;
     for (;;) {
@@ -256,15 +277,18 @@ export async function rebuildVodSearchIndex(onProgress?: (processed: number) => 
       });
       if (batch.length === 0) break;
       lastId = batch[batch.length - 1].vodId;
-      await insertNgramBatch("mac_vod_ngram_new", batch);
-      await insertTagBatch("mac_vod_tag_new", batch);
+      await insertNgramBatch("mac_vod_ngram_new", batch, false);
+      await insertTagBatch("mac_vod_tag_new", batch, false);
       processed += batch.length;
       onProgress?.(processed);
     }
 
-    // 3) Build secondary indexes on staging tables after bulk load (smaller & faster B-Trees)
-    await prisma.$executeRawUnsafe("ALTER TABLE mac_vod_ngram_new ADD KEY idx_vod_id (vod_id)");
+    // 3) Build clustered PK + secondary indexes via single external merge-sort pass
+    await prisma.$executeRawUnsafe(
+      "ALTER TABLE mac_vod_ngram_new ADD PRIMARY KEY (gram, vod_time, vod_id), ADD KEY idx_vod_id (vod_id)",
+    );
     await prisma.$executeRawUnsafe(`ALTER TABLE mac_vod_tag_new
+      ADD PRIMARY KEY (kind, tag, vod_id),
       ADD KEY idx_tag_t1_time (kind, tag, type_id_1, vod_time, vod_id),
       ADD KEY idx_tag_t_time (kind, tag, type_id, vod_time, vod_id),
       ADD KEY idx_tag_time (kind, tag, vod_time, vod_id),

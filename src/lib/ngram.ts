@@ -66,13 +66,13 @@ export function extractVodBigrams(
     vodActor?: string | null;
     vodDirector?: string | null;
   },
-  maxCount = 64,
+  maxCount = 32,
 ): number[] {
   const segments = [
     vod.vodName || "",
-    (vod.vodSub || "").slice(0, 60),
-    (vod.vodActor || "").slice(0, 80),
-    (vod.vodDirector || "").slice(0, 40),
+    (vod.vodSub || "").slice(0, 40),
+    (vod.vodActor || "").slice(0, 48),
+    (vod.vodDirector || "").slice(0, 24),
   ];
   const out: number[] = [];
   const seen = new Set<number>();
@@ -104,7 +104,7 @@ export function extractVodTags(vod: {
     for (const part of raw.split(TAG_SPLIT_RE)) {
       const tag = part.trim().slice(0, 32);
       if (!tag) continue;
-      const key = tag.toLowerCase();
+      const key = normalizeText(tag);
       if (seen.has(key)) continue;
       seen.add(key);
       rows.push({ kind, tag });

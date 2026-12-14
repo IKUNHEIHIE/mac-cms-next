@@ -4,8 +4,10 @@ import { prisma } from "../src/lib/db";
 async function main() {
   const t0 = Date.now();
   await ensureVodSearchIndex();
+  let lastLogged = 0;
   await rebuildVodSearchIndex((processed) => {
-    if (processed % 40000 === 0) {
+    if (processed - lastLogged >= 15000) {
+      lastLogged = processed;
       console.log(`已处理 ${processed} 条有效影片... (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
     }
   });
