@@ -667,6 +667,49 @@ model VodSearch {
   @@map("mac_vod_search")
 }
 
+model VodSearchIdx {
+  vodId     Int    @id @map("vod_id")
+  vodStatus Int    @default(0) @map("vod_status")
+  vodTime   Int    @default(0) @map("vod_time")
+  hay       String @db.MediumText
+  meta      String @default("") @db.VarChar(1024)
+
+  @@index([vodStatus, vodTime], map: "mac_vod_search_idx_status_time")
+  @@map("mac_vod_search_idx")
+}
+
+model VodNgram {
+  gram    BigInt @db.UnsignedBigInt
+  vodTime Int    @default(0) @map("vod_time")
+  vodId   Int    @map("vod_id")
+
+  @@id([gram, vodTime, vodId])
+  @@index([vodId], map: "idx_vod_id")
+  @@map("mac_vod_ngram")
+}
+
+model VodTag {
+  kind      Int     @db.TinyInt
+  tag       String  @db.VarChar(32)
+  typeId1   Int     @default(0) @map("type_id_1")
+  typeId    Int     @default(0) @map("type_id")
+  vodYear   String  @default("") @db.VarChar(16) @map("vod_year")
+  vodLetter String  @default("") @db.Char(1) @map("vod_letter")
+  vodTime   Int     @default(0) @map("vod_time")
+  vodHits   Int     @default(0) @map("vod_hits")
+  vodScore  Decimal @default(0.0) @db.Decimal(3, 1) @map("vod_score")
+  vodId     Int     @map("vod_id")
+
+  @@id([kind, tag, vodId])
+  @@index([kind, tag, typeId1, vodTime, vodId], map: "idx_tag_t1_time")
+  @@index([kind, tag, typeId, vodTime, vodId], map: "idx_tag_t_time")
+  @@index([kind, tag, vodTime, vodId], map: "idx_tag_time")
+  @@index([kind, tag, typeId1, vodHits, vodId], map: "idx_tag_t1_hits")
+  @@index([kind, tag, typeId1, vodScore, vodId], map: "idx_tag_t1_score")
+  @@index([vodId], map: "idx_vod_id")
+  @@map("mac_vod_tag")
+}
+
 model Setting {
   key   String @id
   value String @db.MediumText
