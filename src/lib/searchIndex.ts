@@ -33,29 +33,17 @@ export async function rebuildVodSearchIndex() {
   });
 }
 
+// MariaDB has no MySQL ngram parser; LIKE keeps search portable across both servers.
 export async function searchActorVodIds(name: string, take: number): Promise<number[]> {
   const q = name.trim().toLowerCase();
   if (!q) return [];
-  const rows =
-    q.length >= 2
-      ? await prisma.$queryRaw<{ vod_id: number }[]>(
-          Prisma.sql`SELECT x.vod_id FROM (
-              SELECT s.vod_id, s.vod_time FROM mac_vod_search_idx s
-              WHERE s.vod_status = 1
-                AND MATCH(s.hay) AGAINST (${q} IN NATURAL LANGUAGE MODE)
-                AND s.hay LIKE ${like(q)}
-            ) x
-            JOIN mac_vod v ON v.vod_id = x.vod_id
-            WHERE v.vod_actor LIKE ${like(q)}
-            ORDER BY x.vod_time DESC LIMIT ${take}`,
-        )
-      : await prisma.$queryRaw<{ vod_id: number }[]>(
-          Prisma.sql`SELECT s.vod_id FROM mac_vod_search_idx s
-            JOIN mac_vod v ON v.vod_id = s.vod_id
-            WHERE s.vod_status = 1 AND s.hay LIKE ${like(q)}
-              AND v.vod_actor LIKE ${like(q)}
-            ORDER BY s.vod_time DESC LIMIT ${take}`,
-        );
+  const rows = await prisma.$queryRaw<{ vod_id: number }[]>(
+    Prisma.sql`SELECT s.vod_id FROM mac_vod_search_idx s
+      JOIN mac_vod v ON v.vod_id = s.vod_id
+      WHERE s.vod_status = 1 AND s.hay LIKE ${like(q)}
+        AND v.vod_actor LIKE ${like(q)}
+      ORDER BY s.vod_time DESC LIMIT ${take}`,
+  );
   return rows.map((r) => Number(r.vod_id));
 }
 
@@ -69,14 +57,6 @@ export async function ensureVodSearchIndex() {
     PRIMARY KEY (vod_id),
     KEY mac_vod_search_idx_status_time (vod_status, vod_time)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
-  const rows = await prisma.$queryRaw<{ c: bigint }[]>`
-    SELECT COUNT(*) AS c FROM information_schema.statistics
-    WHERE table_schema = DATABASE() AND table_name = 'mac_vod_search_idx' AND index_name = 'ft_hay'`;
-  if (!Number(rows[0]?.c || 0)) {
-    await prisma.$executeRawUnsafe(
-      "ALTER TABLE mac_vod_search_idx ADD FULLTEXT INDEX ft_hay (hay) WITH PARSER ngram",
-    );
-  }
 }
 
 function like(value: string) {
@@ -100,10 +80,7 @@ export async function searchVodIds({
 }): Promise<{ ids: number[]; total: number }> {
   const conditions: Prisma.Sql[] = [Prisma.sql`vod_status = 1`];
   const q = wd.trim().toLowerCase();
-  if (q.length >= 2) {
-    conditions.push(Prisma.sql`MATCH(hay) AGAINST (${q} IN NATURAL LANGUAGE MODE)`);
-    conditions.push(Prisma.sql`hay LIKE ${like(q)}`);
-  } else if (q) {
+  if (q) {
     conditions.push(Prisma.sql`hay LIKE ${like(q)}`);
   }
   if (klass?.trim()) conditions.push(Prisma.sql`meta LIKE ${like(klass.trim().toLowerCase())}`);
