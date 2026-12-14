@@ -2,6 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Loader2, LogIn } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { PasswordInput } from "@/components/password-input";
 
 export default function AdminLoginForm({ adminPath = "/admin" }: { adminPath?: string }) {
   const router = useRouter();
@@ -32,39 +38,38 @@ export default function AdminLoginForm({ adminPath = "/admin" }: { adminPath?: s
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4">
-      <div>
-        <label className="mb-1.5 block text-sm font-medium text-text-secondary">管理员账号</label>
-        <input
+    <form onSubmit={submit} className="grid gap-4">
+      <div className="grid gap-2">
+        <Label htmlFor="admin-name">管理员账号</Label>
+        <Input
+          id="admin-name"
           value={name}
           onChange={(e) => setName(e.target.value)}
           required
           autoComplete="username"
           placeholder="admin"
-          className="h-11 w-full rounded-lg border border-card-border bg-background-gray-primary px-4 text-sm outline-none focus:border-primary-500"
         />
       </div>
-      <div>
-        <label className="mb-1.5 block text-sm font-medium text-text-secondary">登录密码</label>
-        <input
-          type="password"
+      <div className="grid gap-2">
+        <Label htmlFor="admin-pwd">登录密码</Label>
+        <PasswordInput
+          id="admin-pwd"
           value={pwd}
           onChange={(e) => setPwd(e.target.value)}
           required
           autoComplete="current-password"
-          placeholder="••••••••"
-          className="h-11 w-full rounded-lg border border-card-border bg-background-gray-primary px-4 text-sm outline-none focus:border-primary-500"
+          placeholder="请输入密码"
         />
       </div>
-      {msg ? <p className="text-sm text-red-500">{msg}</p> : null}
-      <button
-        type="submit"
-        disabled={busy}
-        className="h-11 w-full rounded-lg bg-primary-500 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-60"
-      >
+      {msg ? (
+        <Alert variant="destructive">
+          <AlertDescription>{msg}</AlertDescription>
+        </Alert>
+      ) : null}
+      <Button type="submit" className="mt-1 w-full" disabled={busy}>
+        {busy ? <Loader2 className="animate-spin" /> : <LogIn />}
         {busy ? "登录中…" : "登录管理后台"}
-      </button>
-      <p className="text-center text-xs text-text-tertiary">默认账号 admin / admin123</p>
+      </Button>
     </form>
   );
 }

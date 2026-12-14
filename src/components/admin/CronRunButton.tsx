@@ -2,37 +2,39 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Play, Zap } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 
 export default function CronRunButton() {
   const router = useRouter();
-  const [msg, setMsg] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"" | "due" | "force">("");
 
   async function run(force: boolean) {
-    setBusy(true);
-    setMsg("");
+    setBusy(force ? "force" : "due");
     try {
       const res = await fetch(`/api/cron${force ? "?force=1" : ""}`, { method: "POST" });
       const data = await res.json();
       if (!res.ok || data.code === 0) throw new Error(data.msg || "执行失败");
-      setMsg(data.msg || "执行完成");
+      toast.success(data.msg || "执行完成");
       router.refresh();
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : "执行失败");
+      toast.error(e instanceof Error ? e.message : "执行失败");
     } finally {
-      setBusy(false);
+      setBusy("");
     }
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <button type="button" disabled={busy} onClick={() => run(false)} className="h-10 rounded-lg bg-primary-500 px-5 text-sm font-semibold text-white disabled:opacity-60">
-        {busy ? "执行中…" : "执行到期任务"}
-      </button>
-      <button type="button" disabled={busy} onClick={() => run(true)} className="h-10 rounded-lg border border-card-border px-5 text-sm text-text-secondary hover:bg-background-gray-primary disabled:opacity-60">
-        强制运行全部启用任务
-      </button>
-      {msg ? <span className="text-sm text-green-600">{msg}</span> : null}
+    <div className="flex flex-wrap items-center gap-2">
+      <Button type="button" disabled={Boolean(busy)} onClick={() => run(false)}>
+        <Play className="size-4" />
+        {busy === "due" ? "执行中…" : "执行到期任务"}
+      </Button>
+      <Button type="button" variant="outline" disabled={Boolean(busy)} onClick={() => run(true)}>
+        <Zap className="size-4" />
+        {busy === "force" ? "执行中…" : "强制运行全部启用任务"}
+      </Button>
     </div>
   );
 }

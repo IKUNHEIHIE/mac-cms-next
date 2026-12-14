@@ -1,5 +1,18 @@
 import Link from "next/link";
+import { ExternalLink, Info, Settings } from "lucide-react";
 import { getSettings } from "@/lib/settings";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "模板管理" };
@@ -21,44 +34,102 @@ const PAGES = [
 export default async function TemplatePage() {
   const settings = await getSettings();
   return (
-    <div className="space-y-5">
-      <h1 className="text-xl font-bold text-text-primary">模板管理</h1>
-      <div className="rounded-2xl border border-card-border bg-card-surface-area p-5">
-        <div className="flex items-center justify-between">
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">模板管理</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          查看前台影视主题状态与 Next.js 页面路由映射。
+        </p>
+      </div>
+
+      <Card>
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
           <div>
-            <h2 className="text-lg font-semibold text-text-primary">MXone V10.6 影视主题</h2>
-            <p className="mt-1 text-sm text-text-tertiary">MXone V10.6 Tailwind CSS 前台模板 · React Server Components</p>
+            <CardTitle>MXone V10.6 影视主题</CardTitle>
+            <CardDescription>MXone V10.6 Tailwind CSS 前台模板 · React Server Components</CardDescription>
           </div>
-          <Link href="/admin/setting" className="h-9 rounded-lg bg-primary-500 px-4 text-sm leading-9 text-white">主题设置</Link>
-        </div>
-        <div className="mt-4 grid grid-cols-2 gap-3 text-sm text-text-secondary md:grid-cols-4">
-          <div className="rounded-lg bg-background-gray-primary p-3">当前主题：{settings.theme.name}</div>
-          <div className="rounded-lg bg-background-gray-primary p-3">默认外观：{settings.theme.defaultMode === "dark" ? "深色夜间（Dark）" : "淡蓝白底（Sky）"}</div>
-          <div className="rounded-lg bg-background-gray-primary p-3">首页轮播：{settings.theme.banner ? "开启" : "关闭"}</div>
-          <div className="rounded-lg bg-background-gray-primary p-3">导航分类数：{settings.theme.navIds.length}</div>
-        </div>
-      </div>
-      <div className="rounded-2xl border border-card-border bg-card-surface-area p-5">
-        <h2 className="mb-3 font-semibold text-text-primary">页面与模板对照</h2>
-        <table className="w-full text-left text-sm">
-          <thead className="text-xs text-text-tertiary">
-            <tr><th className="py-2">页面</th><th className="py-2">路由</th><th className="py-2">对应模板</th></tr>
-          </thead>
-          <tbody className="divide-y divide-card-border">
-            {PAGES.map(([name, route, file]) => (
-              <tr key={route}>
-                <td className="py-2 text-text-secondary">{name}</td>
-                <td className="py-2"><Link href={route} target="_blank" className="text-primary-500">{route}</Link></td>
-                <td className="py-2 text-text-tertiary">{file}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="rounded-xl border border-blue-100 bg-blue-50/60 p-4 text-sm leading-7 text-blue-700">
-        原苹果CMS模板引擎的 {`{maccms:vod}`}、{`{maccms:type}`} 等标签，已改写为服务端数据库查询与 React Server Components；
-        前台样式基于 Tailwind CSS v4 与 MXone V10.6 设计规范重构，支持淡蓝白底（Sky）与深色夜间（Dark）双模式。
-      </div>
+          <Button asChild size="sm">
+            <Link href="/admin/setting">
+              <Settings className="size-4" />
+              主题设置
+            </Link>
+          </Button>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-2 gap-4 text-sm md:grid-cols-4">
+            <div className="rounded-lg border bg-muted/40 p-3">
+              <p className="text-xs text-muted-foreground">当前主题</p>
+              <p className="mt-1 font-medium">{settings.theme.name}</p>
+            </div>
+            <div className="rounded-lg border bg-muted/40 p-3">
+              <p className="text-xs text-muted-foreground">默认外观</p>
+              <p className="mt-1 font-medium">
+                {settings.theme.defaultMode === "dark" ? "深色夜间（Dark）" : "淡蓝白底（Sky）"}
+              </p>
+            </div>
+            <div className="rounded-lg border bg-muted/40 p-3">
+              <p className="text-xs text-muted-foreground">首页轮播</p>
+              <div className="mt-1">
+                <Badge variant={settings.theme.banner ? "default" : "secondary"}>
+                  {settings.theme.banner ? "开启" : "关闭"}
+                </Badge>
+              </div>
+            </div>
+            <div className="rounded-lg border bg-muted/40 p-3">
+              <p className="text-xs text-muted-foreground">导航分类数</p>
+              <p className="mt-1 font-medium">{settings.theme.navIds.length}</p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>页面与模板对照</CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>页面</TableHead>
+                <TableHead>路由</TableHead>
+                <TableHead>对应模板</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {PAGES.map(([name, route, file]) => (
+                <TableRow key={route}>
+                  <TableCell className="font-medium">{name}</TableCell>
+                  <TableCell>
+                    {route.includes("[") ? (
+                      <code className="text-xs text-muted-foreground">{route}</code>
+                    ) : (
+                      <Link
+                        href={route}
+                        target="_blank"
+                        className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline"
+                      >
+                        {route}
+                        <ExternalLink className="size-3" />
+                      </Link>
+                    )}
+                  </TableCell>
+                  <TableCell className="font-mono text-xs text-muted-foreground">{file}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      <Alert>
+        <Info className="size-4" />
+        <AlertTitle>架构说明</AlertTitle>
+        <AlertDescription>
+          原苹果CMS模板引擎的 {`{maccms:vod}`}、{`{maccms:type}`} 等标签，已改写为服务端数据库查询与 React Server Components；
+          前台样式基于 Tailwind CSS v4 与 MXone V10.6 设计规范重构，支持淡蓝白底（Sky）与深色夜间（Dark）双模式。
+        </AlertDescription>
+      </Alert>
     </div>
   );
 }

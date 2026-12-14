@@ -1,34 +1,31 @@
 "use client";
 
 import { useState } from "react";
+import { RefreshCw } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 
 export default function RefreshButton() {
-  const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+
+  async function handleRefresh() {
+    setBusy(true);
+    try {
+      const res = await fetch("/api/admin/revalidate", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok || data.code === 0) throw new Error(data.msg || "刷新失败");
+      toast.success(data.msg || "全站缓存已刷新");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "刷新失败");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
-    <div className="flex items-center gap-4">
-      <button
-        type="button"
-        disabled={busy}
-        className="h-10 rounded-lg bg-primary-500 px-5 text-sm font-semibold text-white disabled:opacity-60"
-        onClick={async () => {
-          setBusy(true);
-          setMsg("");
-          try {
-            const res = await fetch("/api/admin/revalidate", { method: "POST" });
-            const data = await res.json();
-            if (!res.ok || data.code === 0) throw new Error(data.msg || "刷新失败");
-            setMsg(data.msg);
-          } catch (e) {
-            setMsg(e instanceof Error ? e.message : "刷新失败");
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        {busy ? "刷新中…" : "刷新全站缓存"}
-      </button>
-      {msg ? <span className="text-sm text-green-600">{msg}</span> : null}
-    </div>
+    <Button type="button" disabled={busy} onClick={handleRefresh}>
+      <RefreshCw className={`size-4 ${busy ? "animate-spin" : ""}`} />
+      {busy ? "刷新中…" : "刷新全站缓存"}
+    </Button>
   );
 }

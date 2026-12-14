@@ -2,14 +2,16 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Play } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
 
 export default function CjRunButton({ nodeid }: { nodeid: number }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState("");
+
   async function run() {
     setBusy(true);
-    setMsg("");
     try {
       const res = await fetch("/api/admin/cj", {
         method: "POST",
@@ -18,25 +20,19 @@ export default function CjRunButton({ nodeid }: { nodeid: number }) {
       });
       const data = await res.json();
       if (!res.ok || data.code === 0) throw new Error(data.msg || "采集失败");
-      setMsg(data.msg);
+      toast.success(data.msg || "采集完成");
       router.refresh();
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : "采集失败");
+      toast.error(e instanceof Error ? e.message : "采集失败");
     } finally {
       setBusy(false);
     }
   }
+
   return (
-    <span>
-      <button
-        type="button"
-        onClick={run}
-        disabled={busy}
-        className="rounded-md bg-primary-500 px-3 py-1.5 text-xs text-white disabled:opacity-50"
-      >
-        {busy ? "采集中…" : "开始采集"}
-      </button>
-      {msg ? <span className="ml-2 text-xs text-text-tertiary">{msg}</span> : null}
-    </span>
+    <Button type="button" size="sm" onClick={run} disabled={busy}>
+      <Play className="size-3.5" />
+      {busy ? "采集中…" : "开始采集"}
+    </Button>
   );
 }

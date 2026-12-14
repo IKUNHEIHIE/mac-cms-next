@@ -2,10 +2,25 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Plus } from "lucide-react";
+import { toast } from "sonner";
 import type { TimingTask } from "@/lib/extraSettings";
 import { WEEKDAY_LABELS } from "@/lib/timing";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 type CollectSource = { id: number; name: string; url: string; format: "auto" | "json" | "xml" };
+
+const CUSTOM_SOURCE = "__custom__";
 
 export default function TimingQuickAdd({
   tasks,
@@ -27,11 +42,11 @@ export default function TimingQuickAdd({
   const [format, setFormat] = useState<"auto" | "json" | "xml">(initialSource?.format || "auto");
   const [pages, setPages] = useState(20);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState("");
 
   function changeSource(value: string) {
-    setSourceId(value);
-    const source = sources.find((s) => String(s.id) === value);
+    const realVal = value === CUSTOM_SOURCE ? "" : value;
+    setSourceId(realVal);
+    const source = sources.find((s) => String(s.id) === realVal);
     if (source) {
       setSourceName(source.name);
       setApi(source.url);
@@ -47,8 +62,11 @@ export default function TimingQuickAdd({
   }
 
   async function add() {
+    if (!api.trim()) {
+      toast.error("请填写资源站接口");
+      return;
+    }
     setBusy(true);
-    setMsg("");
     try {
       const hours = schedule === "daily" ? 24 : 168;
       const label = schedule === "daily" ? "每天采集当天影片" : "每周采集本周影片";
@@ -63,7 +81,13 @@ export default function TimingQuickAdd({
         weekdays: schedule === "weekly" ? [weekday] : [],
         intervalMinutes: schedule === "daily" ? 1440 : 10080,
         enabled: 1,
-        params: JSON.stringify({ api, pages, hours, ...(format === "auto" ? {} : { format }), ...(sourceId ? { sourceId: Number(sourceId) } : {}) }),
+        params: JSON.stringify({
+          api: api.trim(),
+          pages,
+          hours,
+          ...(format === "auto" ? {} : { format }),
+          ...(sourceId ? { sourceId: Number(sourceId) } : {}),
+        }),
         lastRun: 0,
       };
       const res = await fetch("/api/admin/extra", {
@@ -73,119 +97,123 @@ export default function TimingQuickAdd({
       });
       const data = await res.json();
       if (!res.ok || data.code === 0) throw new Error(data.msg || "保存失败");
-      setMsg(`已添加：${task.name}，采集最近 ${hours} 小时`);
+      toast.success(`已添加：${task.name}（采集最近 ${hours} 小时）`);
       router.refresh();
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : "保存失败");
+      toast.error(e instanceof Error ? e.message : "保存失败");
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <div className="rounded-2xl border border-card-border bg-card-surface-area p-5">
-      <h2 className="mb-1 font-semibold text-text-primary">快速添加采集计划</h2>
-      <p className="mb-4 text-xs leading-6 text-text-tertiary">
-        每天任务自动采集最近 24 小时，每周任务自动采集最近 168 小时。每个任务可以选择不同采集源，重复添加即可为多个资源站分别定时采集；需要多选星期或自定义参数时，可在下方 JSON 中继续编辑。
-      </p>
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-        <label className="text-sm text-text-secondary">
-          <span className="mb-1.5 block">采集源</span>
-          <select
-            value={sourceId}
-            onChange={(e) => changeSource(e.target.value)}
-            className="h-10 w-full rounded-lg border border-card-border bg-background-gray-primary px-3 text-sm"
-          >
-            <option value="">自定义接口</option>
-            {sources.map((source) => (
-              <option key={source.id} value={String(source.id)}>
-                {source.name} · {source.url}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-sm text-text-secondary">
-          <span className="mb-1.5 block">执行频率</span>
-          <select
-            value={schedule}
-            onChange={(e) => changeSchedule(e.target.value as "daily" | "weekly")}
-            className="h-10 w-full rounded-lg border border-card-border bg-background-gray-primary px-3 text-sm"
-          >
-            <option value="daily">每天</option>
-            <option value="weekly">每周</option>
-          </select>
-        </label>
-        <label className="text-sm text-text-secondary">
-          <span className="mb-1.5 block">执行时间</span>
-          <input
-            type="time"
-            value={time}
-            onChange={(e) => setTime(e.target.value)}
-            className="h-10 w-full rounded-lg border border-card-border bg-background-gray-primary px-3 text-sm"
-          />
-        </label>
-        {schedule === "weekly" ? (
-          <label className="text-sm text-text-secondary">
-            <span className="mb-1.5 block">星期</span>
-            <select
-              value={weekday}
-              onChange={(e) => setWeekday(Number(e.target.value))}
-              className="h-10 w-full rounded-lg border border-card-border bg-background-gray-primary px-3 text-sm"
-            >
-              {WEEKDAY_LABELS.map((label, index) => (
-                <option key={label} value={index}>{label}</option>
-              ))}
-            </select>
-          </label>
-        ) : (
-          <div className="text-sm text-text-secondary">
-            <span className="mb-1.5 block">采集范围</span>
-            <div className="flex h-10 items-center rounded-lg bg-background-gray-primary px-3 text-text-tertiary">最近 24 小时</div>
+    <Card>
+      <CardHeader>
+        <CardTitle>快速添加采集计划</CardTitle>
+        <CardDescription>
+          每天任务自动采集最近 24 小时，每周任务自动采集最近 168 小时。可为多个资源站分别添加定时采集；需要多选星期或更多参数时，可在上方列表点击「编辑」调整。
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <div className="space-y-1.5">
+            <Label>采集源</Label>
+            <Select value={sourceId || CUSTOM_SOURCE} onValueChange={changeSource}>
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={CUSTOM_SOURCE}>自定义接口</SelectItem>
+                {sources.map((source) => (
+                  <SelectItem key={source.id} value={String(source.id)}>
+                    {source.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
-        )}
-        <label className="text-sm text-text-secondary">
-          <span className="mb-1.5 block">页数上限（每页 20 条）</span>
-          <input
-            type="number"
-            min={1}
-            max={100}
-            value={pages}
-            onChange={(e) => setPages(Number(e.target.value))}
-            className="h-10 w-full rounded-lg border border-card-border bg-background-gray-primary px-3 text-sm"
-          />
-        </label>
-        <label className="text-sm text-text-secondary">
-          <span className="mb-1.5 block">接口格式</span>
-          <select
-            value={format}
-            onChange={(e) => setFormat(e.target.value as "auto" | "json" | "xml")}
-            className="h-10 w-full rounded-lg border border-card-border bg-background-gray-primary px-3 text-sm"
-          >
-            <option value="auto">自动</option>
-            <option value="json">JSON</option>
-            <option value="xml">XML</option>
-          </select>
-        </label>
-        <label className="text-sm text-text-secondary xl:col-span-2">
-          <span className="mb-1.5 block">资源站接口</span>
-          <input
-            value={api}
-            onChange={(e) => setApi(e.target.value)}
-            className="h-10 w-full rounded-lg border border-card-border bg-background-gray-primary px-3 text-sm"
-          />
-        </label>
-        <div className="flex items-end">
-          <button
-            type="button"
-            onClick={add}
-            disabled={busy}
-            className="h-10 w-full rounded-lg bg-primary-500 px-5 text-sm font-semibold text-white disabled:opacity-60"
-          >
-            {busy ? "保存中…" : "添加并启用"}
-          </button>
+
+          <div className="space-y-1.5">
+            <Label>执行频率</Label>
+            <Select value={schedule} onValueChange={(v) => changeSchedule(v as "daily" | "weekly")}>
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="daily">每天</SelectItem>
+                <SelectItem value="weekly">每周</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label>执行时间</Label>
+            <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+          </div>
+
+          {schedule === "weekly" ? (
+            <div className="space-y-1.5">
+              <Label>星期</Label>
+              <Select value={String(weekday)} onValueChange={(v) => setWeekday(Number(v))}>
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {WEEKDAY_LABELS.map((label, index) => (
+                    <SelectItem key={label} value={String(index)}>
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          ) : (
+            <div className="space-y-1.5">
+              <Label>采集范围</Label>
+              <div className="flex h-9 items-center rounded-md border bg-muted/40 px-3 text-sm text-muted-foreground">
+                最近 24 小时
+              </div>
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <Label>页数上限（每页 20 条）</Label>
+            <Input
+              type="number"
+              min={1}
+              max={100}
+              value={pages}
+              onChange={(e) => setPages(Number(e.target.value))}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label>接口格式</Label>
+            <Select value={format} onValueChange={(v) => setFormat(v as "auto" | "json" | "xml")}>
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="auto">自动</SelectItem>
+                <SelectItem value="json">JSON</SelectItem>
+                <SelectItem value="xml">XML</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-1.5 xl:col-span-2">
+            <Label>资源站接口</Label>
+            <Input value={api} onChange={(e) => setApi(e.target.value)} />
+          </div>
+
+          <div className="flex items-end">
+            <Button type="button" onClick={add} disabled={busy} className="w-full">
+              <Plus className="size-4" />
+              {busy ? "保存中…" : "添加并启用"}
+            </Button>
+          </div>
         </div>
-      </div>
-      {msg ? <p className={`mt-3 text-sm ${msg.startsWith("已添加") ? "text-green-600" : "text-red-500"}`}>{msg}</p> : null}
-    </div>
+      </CardContent>
+    </Card>
   );
 }

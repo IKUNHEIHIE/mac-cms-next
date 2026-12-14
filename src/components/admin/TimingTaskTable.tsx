@@ -2,9 +2,34 @@
 
 import { Fragment, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Play, Pencil, Trash2, Check, X } from "lucide-react";
+import { toast } from "sonner";
 import type { TimingTask } from "@/lib/extraSettings";
 import { fmtTime } from "@/lib/maccms";
 import { WEEKDAY_LABELS, normalizeWeekdays, timingScheduleLabel } from "@/lib/timing";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import { Switch } from "@/components/ui/switch";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 
 export type TimingCollectSource = {
   id: number;
@@ -42,6 +67,8 @@ const ACTION_LABELS: Record<TimingTask["action"], string> = {
   resetHits: "清零点击",
 };
 
+const CUSTOM_SOURCE = "__custom__";
+
 function parseCollectParams(task: TimingTask, sources: TimingCollectSource[], defaultApi: string): CollectParams {
   let obj: Record<string, unknown> = {};
   try {
@@ -72,7 +99,12 @@ function toDraft(task: TimingTask, sources: TimingCollectSource[], defaultApi: s
     action: task.action,
     schedule,
     time: task.time || "06:00",
-    weekdays: schedule === "weekly" ? (normalizeWeekdays(task.weekdays).length ? normalizeWeekdays(task.weekdays) : [1]) : normalizeWeekdays(task.weekdays),
+    weekdays:
+      schedule === "weekly"
+        ? normalizeWeekdays(task.weekdays).length
+          ? normalizeWeekdays(task.weekdays)
+          : [1]
+        : normalizeWeekdays(task.weekdays),
     intervalMinutes: Math.max(1, Number(task.intervalMinutes) || 60),
     enabled: task.enabled ? 1 : 0,
     collect: parseCollectParams(task, sources, defaultApi),
@@ -156,11 +188,10 @@ export default function TimingTaskTable({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<DraftState | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<TimingTask | null>(null);
 
   async function persistTasks(nextTasks: TimingTask[], successText: string, markerId: string) {
     setBusyId(markerId);
-    setNotice(null);
     try {
       const res = await fetch("/api/admin/extra", {
         method: "POST",
@@ -169,11 +200,11 @@ export default function TimingTaskTable({
       });
       const data = await res.json();
       if (!res.ok || data.code === 0) throw new Error(data.msg || "保存失败");
-      setNotice({ ok: true, text: successText });
+      toast.success(successText);
       router.refresh();
       return true;
     } catch (e) {
-      setNotice({ ok: false, text: e instanceof Error ? e.message : "保存失败" });
+      toast.error(e instanceof Error ? e.message : "保存失败");
       return false;
     } finally {
       setBusyId(null);
@@ -186,7 +217,6 @@ export default function TimingTaskTable({
       setDraft(null);
       return;
     }
-    setNotice(null);
     setEditingId(task.id);
     setDraft(toDraft(task, sources, defaultApi));
   }
@@ -194,7 +224,7 @@ export default function TimingTaskTable({
   async function saveEdit() {
     if (!draft || !editingId) return;
     if (draft.action === "collect" && !draft.collect.api.trim()) {
-      setNotice({ ok: false, text: "请填写资源站接口地址" });
+      toast.error("请填写资源站接口地址");
       return;
     }
     const nextTasks = tasks.map((t) => (t.id === editingId ? buildUpdatedTask(t, draft, sources) : t));
@@ -211,11 +241,13 @@ export default function TimingTaskTable({
     await persistTasks(nextTasks, `${nextEnabled ? "已启用" : "已停用"}：${task.name}`, task.id);
   }
 
-  async function removeTask(task: TimingTask) {
-    if (!window.confirm(`确定要删除定时任务「${task.name}」吗？`)) return;
-    const nextTasks = tasks.filter((t) => t.id !== task.id);
-    const ok = await persistTasks(nextTasks, `已删除任务：${task.name}`, task.id);
-    if (ok && editingId === task.id) {
+  async function confirmRemove() {
+    if (!deleteTarget) return;
+    const target = deleteTarget;
+    const nextTasks = tasks.filter((t) => t.id !== target.id);
+    const ok = await persistTasks(nextTasks, `已删除任务：${target.name}`, target.id);
+    setDeleteTarget(null);
+    if (ok && editingId === target.id) {
       setEditingId(null);
       setDraft(null);
     }
@@ -223,7 +255,6 @@ export default function TimingTaskTable({
 
   async function runSingle(task: TimingTask) {
     setBusyId(`run:${task.id}`);
-    setNotice(null);
     try {
       const res = await fetch("/api/cron", {
         method: "POST",
@@ -232,14 +263,16 @@ export default function TimingTaskTable({
       });
       const data = await res.json();
       if (!res.ok || data.code === 0) throw new Error(data.msg || "执行失败");
-      const detail = Array.isArray(data.results) && data.results[0]
-        ? `${data.results[0].name}：${data.results[0].msg}`
-        : data.msg || "执行完成";
+      const detail =
+        Array.isArray(data.results) && data.results[0]
+          ? `${data.results[0].name}：${data.results[0].msg}`
+          : data.msg || "执行完成";
       const ok = !Array.isArray(data.results) || data.results.every((r: { ok?: boolean }) => r.ok !== false);
-      setNotice({ ok, text: detail });
+      if (ok) toast.success(detail);
+      else toast.error(detail);
       router.refresh();
     } catch (e) {
-      setNotice({ ok: false, text: e instanceof Error ? e.message : "执行失败" });
+      toast.error(e instanceof Error ? e.message : "执行失败");
     } finally {
       setBusyId(null);
     }
@@ -255,12 +288,13 @@ export default function TimingTaskTable({
 
   function handleSourceChange(value: string) {
     if (!draft) return;
-    const matched = sources.find((s) => String(s.id) === value);
+    const realVal = value === CUSTOM_SOURCE ? "" : value;
+    const matched = sources.find((s) => String(s.id) === realVal);
     setDraft({
       ...draft,
       collect: {
         ...draft.collect,
-        sourceId: value,
+        sourceId: realVal,
         api: matched ? matched.url : draft.collect.api,
         format: matched ? matched.format : draft.collect.format,
       },
@@ -269,135 +303,127 @@ export default function TimingTaskTable({
 
   return (
     <div className="space-y-3">
-      {notice ? (
-        <div
-          className={`rounded-lg border px-3.5 py-2 text-sm ${
-            notice.ok
-              ? "border-green-200 bg-green-50 text-green-700 dark:border-green-900/40 dark:bg-green-950/30 dark:text-green-300"
-              : "border-red-200 bg-red-50 text-red-700 dark:border-red-900/40 dark:bg-red-950/30 dark:text-red-300"
-          }`}
-        >
-          {notice.text}
-        </div>
-      ) : null}
-
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm">
-          <thead className="text-xs text-text-tertiary">
-            <tr>
-              <th className="py-2 pr-3">名称</th>
-              <th className="py-2 pr-3">动作</th>
-              <th className="py-2 pr-3">计划</th>
-              <th className="py-2 pr-3">状态</th>
-              <th className="py-2 pr-3">上次运行</th>
-              <th className="py-2 text-right">操作</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-card-border">
+      <div className="overflow-hidden rounded-md border">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>名称</TableHead>
+              <TableHead>动作</TableHead>
+              <TableHead>计划</TableHead>
+              <TableHead>状态</TableHead>
+              <TableHead>上次运行</TableHead>
+              <TableHead className="text-right">操作</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {tasks.length === 0 ? (
-              <tr>
-                <td colSpan={6} className="py-6 text-center text-text-tertiary">
+              <TableRow>
+                <TableCell colSpan={6} className="h-24 text-center text-muted-foreground">
                   暂无定时任务，请在下方快速添加
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ) : (
               tasks.map((t) => {
                 const isEditing = editingId === t.id && draft !== null;
                 const isBusy = busyId === t.id || busyId === `run:${t.id}`;
                 return (
                   <Fragment key={t.id}>
-                    <tr className="align-middle">
-                      <td className="py-2.5 pr-3 font-medium text-text-secondary">{t.name}</td>
-                      <td className="py-2.5 pr-3 text-text-tertiary">
-                        {ACTION_LABELS[t.action] || t.action}
-                      </td>
-                      <td className="py-2.5 pr-3 text-text-tertiary">{timingScheduleLabel(t)}</td>
-                      <td className="py-2.5 pr-3">
-                        <span
-                          className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                            t.enabled
-                              ? "bg-green-500/15 text-green-600 dark:text-green-400"
-                              : "bg-gray-500/15 text-text-tertiary"
-                          }`}
-                        >
-                          {t.enabled ? "启用" : "停用"}
-                        </span>
-                      </td>
-                      <td className="py-2.5 pr-3 text-xs text-text-tertiary">
+                    <TableRow>
+                      <TableCell className="font-medium">{t.name}</TableCell>
+                      <TableCell className="text-muted-foreground">
+                        <Badge variant="outline">{ACTION_LABELS[t.action] || t.action}</Badge>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">{timingScheduleLabel(t)}</TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <Switch
+                            checked={Boolean(t.enabled)}
+                            disabled={isBusy}
+                            onCheckedChange={() => toggleEnabled(t)}
+                            aria-label={`切换 ${t.name} 启用状态`}
+                          />
+                          <Badge variant={t.enabled ? "default" : "secondary"}>
+                            {t.enabled ? "启用" : "停用"}
+                          </Badge>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground">
                         {t.lastRun ? fmtTime(t.lastRun, true) : "-"}
-                      </td>
-                      <td className="py-2.5 text-right whitespace-nowrap">
+                      </TableCell>
+                      <TableCell className="text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">
-                          <button
+                          <Button
                             type="button"
+                            variant={isEditing ? "secondary" : "outline"}
+                            size="sm"
                             disabled={isBusy}
                             onClick={() => startEdit(t)}
-                            className="rounded-lg border border-card-border px-2.5 py-1 text-xs font-medium text-text-secondary hover:border-primary-500 hover:text-primary-500 disabled:opacity-50"
                           >
+                            <Pencil className="size-3.5" />
                             {isEditing ? "收起" : "编辑"}
-                          </button>
-                          <button
+                          </Button>
+                          <Button
                             type="button"
-                            disabled={isBusy}
-                            onClick={() => toggleEnabled(t)}
-                            className="rounded-lg border border-card-border px-2.5 py-1 text-xs text-text-secondary hover:border-primary-500 hover:text-primary-500 disabled:opacity-50"
-                          >
-                            {t.enabled ? "停用" : "启用"}
-                          </button>
-                          <button
-                            type="button"
+                            variant="outline"
+                            size="sm"
                             disabled={isBusy}
                             onClick={() => runSingle(t)}
-                            className="rounded-lg border border-card-border px-2.5 py-1 text-xs text-primary-500 hover:border-primary-500 disabled:opacity-50"
                           >
-                            {busyId === `run:${t.id}` ? "执行中…" : "立即运行"}
-                          </button>
-                          <button
+                            <Play className="size-3.5" />
+                            {busyId === `run:${t.id}` ? "执行中…" : "运行"}
+                          </Button>
+                          <Button
                             type="button"
+                            variant="ghost"
+                            size="sm"
                             disabled={isBusy}
-                            onClick={() => removeTask(t)}
-                            className="rounded-lg border border-card-border px-2.5 py-1 text-xs text-red-500 hover:border-red-500 disabled:opacity-50"
+                            onClick={() => setDeleteTarget(t)}
+                            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                           >
+                            <Trash2 className="size-3.5" />
                             删除
-                          </button>
+                          </Button>
                         </div>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                     {isEditing && draft ? (
-                      <tr>
-                        <td colSpan={6} className="bg-background-gray-primary/60 p-4">
+                      <TableRow className="bg-muted/30 hover:bg-muted/30">
+                        <TableCell colSpan={6} className="p-4 whitespace-normal">
                           <div className="space-y-4">
-                            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-                              <label className="text-xs text-text-secondary">
-                                <span className="mb-1 block">任务名称</span>
-                                <input
+                            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+                              <div className="space-y-1.5">
+                                <Label>任务名称</Label>
+                                <Input
                                   value={draft.name}
                                   onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                                  className="h-9 w-full rounded-lg border border-card-border bg-card-surface-area px-3 text-sm text-text-primary"
                                 />
-                              </label>
+                              </div>
 
-                              <label className="text-xs text-text-secondary">
-                                <span className="mb-1 block">任务动作</span>
-                                <select
+                              <div className="space-y-1.5">
+                                <Label>任务动作</Label>
+                                <Select
                                   value={draft.action}
-                                  onChange={(e) =>
-                                    setDraft({ ...draft, action: e.target.value as TimingTask["action"] })
+                                  onValueChange={(v) =>
+                                    setDraft({ ...draft, action: v as TimingTask["action"] })
                                   }
-                                  className="h-9 w-full rounded-lg border border-card-border bg-card-surface-area px-3 text-sm text-text-primary"
                                 >
-                                  <option value="collect">collect（采集影片）</option>
-                                  <option value="revalidate">revalidate（刷新缓存）</option>
-                                  <option value="resetHits">resetHits（清零日/周/月点击）</option>
-                                </select>
-                              </label>
+                                  <SelectTrigger className="w-full">
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="collect">collect（采集影片）</SelectItem>
+                                    <SelectItem value="revalidate">revalidate（刷新缓存）</SelectItem>
+                                    <SelectItem value="resetHits">resetHits（清零日/周/月点击）</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
 
-                              <label className="text-xs text-text-secondary">
-                                <span className="mb-1 block">执行频率</span>
-                                <select
+                              <div className="space-y-1.5">
+                                <Label>执行频率</Label>
+                                <Select
                                   value={draft.schedule}
-                                  onChange={(e) => {
-                                    const nextSchedule = e.target.value as DraftState["schedule"];
+                                  onValueChange={(v) => {
+                                    const nextSchedule = v as DraftState["schedule"];
                                     setDraft({
                                       ...draft,
                                       schedule: nextSchedule,
@@ -407,59 +433,61 @@ export default function TimingTaskTable({
                                           : draft.weekdays,
                                     });
                                   }}
-                                  className="h-9 w-full rounded-lg border border-card-border bg-card-surface-area px-3 text-sm text-text-primary"
                                 >
-                                  <option value="daily">每天（daily）</option>
-                                  <option value="weekly">每周（weekly）</option>
-                                  <option value="interval">按分钟间隔（interval）</option>
-                                </select>
-                              </label>
+                                  <SelectTrigger className="w-full">
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="daily">每天（daily）</SelectItem>
+                                    <SelectItem value="weekly">每周（weekly）</SelectItem>
+                                    <SelectItem value="interval">按分钟间隔（interval）</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
 
                               {draft.schedule === "interval" ? (
-                                <label className="text-xs text-text-secondary">
-                                  <span className="mb-1 block">间隔分钟数</span>
-                                  <input
+                                <div className="space-y-1.5">
+                                  <Label>间隔分钟数</Label>
+                                  <Input
                                     type="number"
                                     min={1}
                                     value={draft.intervalMinutes}
                                     onChange={(e) =>
-                                      setDraft({ ...draft, intervalMinutes: Math.max(1, Number(e.target.value) || 1) })
+                                      setDraft({
+                                        ...draft,
+                                        intervalMinutes: Math.max(1, Number(e.target.value) || 1),
+                                      })
                                     }
-                                    className="h-9 w-full rounded-lg border border-card-border bg-card-surface-area px-3 text-sm text-text-primary"
                                   />
-                                </label>
+                                </div>
                               ) : (
-                                <label className="text-xs text-text-secondary">
-                                  <span className="mb-1 block">执行时间</span>
-                                  <input
+                                <div className="space-y-1.5">
+                                  <Label>执行时间</Label>
+                                  <Input
                                     type="time"
                                     value={draft.time}
                                     onChange={(e) => setDraft({ ...draft, time: e.target.value })}
-                                    className="h-9 w-full rounded-lg border border-card-border bg-card-surface-area px-3 text-sm text-text-primary"
                                   />
-                                </label>
+                                </div>
                               )}
                             </div>
 
                             {draft.schedule === "weekly" ? (
-                              <div className="space-y-1.5">
-                                <span className="block text-xs text-text-secondary">执行星期（可多选）</span>
+                              <div className="space-y-2">
+                                <Label>执行星期（可多选）</Label>
                                 <div className="flex flex-wrap gap-2">
                                   {WEEKDAY_LABELS.map((label, idx) => {
                                     const active = draft.weekdays.includes(idx);
                                     return (
-                                      <button
+                                      <Button
                                         key={label}
                                         type="button"
+                                        size="sm"
+                                        variant={active ? "default" : "outline"}
                                         onClick={() => toggleWeekday(idx)}
-                                        className={`rounded-lg border px-3 py-1 text-xs font-medium transition ${
-                                          active
-                                            ? "border-primary-500 bg-primary-500 text-white"
-                                            : "border-card-border bg-card-surface-area text-text-secondary hover:border-primary-500"
-                                        }`}
                                       >
                                         {label}
-                                      </button>
+                                      </Button>
                                     );
                                   })}
                                 </div>
@@ -467,173 +495,209 @@ export default function TimingTaskTable({
                             ) : null}
 
                             {draft.action === "collect" ? (
-                              <div className="grid grid-cols-1 gap-3 border-t border-card-border pt-3 md:grid-cols-2 xl:grid-cols-4">
-                                <label className="text-xs text-text-secondary">
-                                  <span className="mb-1 block">采集源</span>
-                                  <select
-                                    value={draft.collect.sourceId}
-                                    onChange={(e) => handleSourceChange(e.target.value)}
-                                    className="h-9 w-full rounded-lg border border-card-border bg-card-surface-area px-3 text-sm text-text-primary"
-                                  >
-                                    <option value="">自定义接口</option>
-                                    {sources.map((s) => (
-                                      <option key={s.id} value={String(s.id)}>
-                                        {s.name}
-                                      </option>
-                                    ))}
-                                  </select>
-                                </label>
+                              <>
+                                <Separator />
+                                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+                                  <div className="space-y-1.5">
+                                    <Label>采集源</Label>
+                                    <Select
+                                      value={draft.collect.sourceId || CUSTOM_SOURCE}
+                                      onValueChange={handleSourceChange}
+                                    >
+                                      <SelectTrigger className="w-full">
+                                        <SelectValue />
+                                      </SelectTrigger>
+                                      <SelectContent>
+                                        <SelectItem value={CUSTOM_SOURCE}>自定义接口</SelectItem>
+                                        {sources.map((s) => (
+                                          <SelectItem key={s.id} value={String(s.id)}>
+                                            {s.name}
+                                          </SelectItem>
+                                        ))}
+                                      </SelectContent>
+                                    </Select>
+                                  </div>
 
-                                <label className="text-xs text-text-secondary xl:col-span-2">
-                                  <span className="mb-1 block">资源站接口 URL</span>
-                                  <input
-                                    value={draft.collect.api}
-                                    onChange={(e) =>
-                                      setDraft({
-                                        ...draft,
-                                        collect: { ...draft.collect, api: e.target.value },
-                                      })
-                                    }
-                                    className="h-9 w-full rounded-lg border border-card-border bg-card-surface-area px-3 text-sm text-text-primary"
-                                  />
-                                </label>
+                                  <div className="space-y-1.5 xl:col-span-2">
+                                    <Label>资源站接口 URL</Label>
+                                    <Input
+                                      value={draft.collect.api}
+                                      onChange={(e) =>
+                                        setDraft({
+                                          ...draft,
+                                          collect: { ...draft.collect, api: e.target.value },
+                                        })
+                                      }
+                                    />
+                                  </div>
 
-                                <label className="text-xs text-text-secondary">
-                                  <span className="mb-1 block">接口格式</span>
-                                  <select
-                                    value={draft.collect.format}
-                                    onChange={(e) =>
-                                      setDraft({
-                                        ...draft,
-                                        collect: {
-                                          ...draft.collect,
-                                          format: e.target.value as CollectParams["format"],
-                                        },
-                                      })
-                                    }
-                                    className="h-9 w-full rounded-lg border border-card-border bg-card-surface-area px-3 text-sm text-text-primary"
-                                  >
-                                    <option value="auto">自动</option>
-                                    <option value="json">JSON</option>
-                                    <option value="xml">XML</option>
-                                  </select>
-                                </label>
+                                  <div className="space-y-1.5">
+                                    <Label>接口格式</Label>
+                                    <Select
+                                      value={draft.collect.format}
+                                      onValueChange={(v) =>
+                                        setDraft({
+                                          ...draft,
+                                          collect: {
+                                            ...draft.collect,
+                                            format: v as CollectParams["format"],
+                                          },
+                                        })
+                                      }
+                                    >
+                                      <SelectTrigger className="w-full">
+                                        <SelectValue />
+                                      </SelectTrigger>
+                                      <SelectContent>
+                                        <SelectItem value="auto">自动</SelectItem>
+                                        <SelectItem value="json">JSON</SelectItem>
+                                        <SelectItem value="xml">XML</SelectItem>
+                                      </SelectContent>
+                                    </Select>
+                                  </div>
 
-                                <label className="text-xs text-text-secondary">
-                                  <span className="mb-1 block">页数上限（1~100）</span>
-                                  <input
-                                    type="number"
-                                    min={1}
-                                    max={100}
-                                    value={draft.collect.pages}
-                                    onChange={(e) =>
-                                      setDraft({
-                                        ...draft,
-                                        collect: {
-                                          ...draft.collect,
-                                          pages: Math.max(1, Math.min(100, Number(e.target.value) || 1)),
-                                        },
-                                      })
-                                    }
-                                    className="h-9 w-full rounded-lg border border-card-border bg-card-surface-area px-3 text-sm text-text-primary"
-                                  />
-                                </label>
+                                  <div className="space-y-1.5">
+                                    <Label>页数上限（1~100）</Label>
+                                    <Input
+                                      type="number"
+                                      min={1}
+                                      max={100}
+                                      value={draft.collect.pages}
+                                      onChange={(e) =>
+                                        setDraft({
+                                          ...draft,
+                                          collect: {
+                                            ...draft.collect,
+                                            pages: Math.max(1, Math.min(100, Number(e.target.value) || 1)),
+                                          },
+                                        })
+                                      }
+                                    />
+                                  </div>
 
-                                <label className="text-xs text-text-secondary">
-                                  <span className="mb-1 block">采集小时数（留空：每天24/每周168）</span>
-                                  <input
-                                    type="number"
-                                    min={1}
-                                    max={720}
-                                    placeholder={draft.schedule === "daily" ? "默认 24" : draft.schedule === "weekly" ? "默认 168" : "不限"}
-                                    value={draft.collect.hours}
-                                    onChange={(e) =>
-                                      setDraft({
-                                        ...draft,
-                                        collect: { ...draft.collect, hours: e.target.value },
-                                      })
-                                    }
-                                    className="h-9 w-full rounded-lg border border-card-border bg-card-surface-area px-3 text-sm text-text-primary"
-                                  />
-                                </label>
+                                  <div className="space-y-1.5">
+                                    <Label>采集小时数（留空：每天24/每周168）</Label>
+                                    <Input
+                                      type="number"
+                                      min={1}
+                                      max={720}
+                                      placeholder={
+                                        draft.schedule === "daily"
+                                          ? "默认 24"
+                                          : draft.schedule === "weekly"
+                                            ? "默认 168"
+                                            : "不限"
+                                      }
+                                      value={draft.collect.hours}
+                                      onChange={(e) =>
+                                        setDraft({
+                                          ...draft,
+                                          collect: { ...draft.collect, hours: e.target.value },
+                                        })
+                                      }
+                                    />
+                                  </div>
 
-                                <label className="text-xs text-text-secondary">
-                                  <span className="mb-1 block">指定远端分类 ID（可选）</span>
-                                  <input
-                                    type="number"
-                                    min={1}
-                                    placeholder="留空采集全部分类"
-                                    value={draft.collect.typeId}
-                                    onChange={(e) =>
-                                      setDraft({
-                                        ...draft,
-                                        collect: { ...draft.collect, typeId: e.target.value },
-                                      })
-                                    }
-                                    className="h-9 w-full rounded-lg border border-card-border bg-card-surface-area px-3 text-sm text-text-primary"
-                                  />
-                                </label>
+                                  <div className="space-y-1.5">
+                                    <Label>指定远端分类 ID（可选）</Label>
+                                    <Input
+                                      type="number"
+                                      min={1}
+                                      placeholder="留空采集全部分类"
+                                      value={draft.collect.typeId}
+                                      onChange={(e) =>
+                                        setDraft({
+                                          ...draft,
+                                          collect: { ...draft.collect, typeId: e.target.value },
+                                        })
+                                      }
+                                    />
+                                  </div>
 
-                                <label className="flex items-center gap-2 pt-5 text-xs text-text-secondary">
-                                  <input
-                                    type="checkbox"
-                                    checked={draft.collect.markLevel}
-                                    onChange={(e) =>
-                                      setDraft({
-                                        ...draft,
-                                        collect: { ...draft.collect, markLevel: e.target.checked },
-                                      })
-                                    }
-                                    className="h-4 w-4 rounded border-card-border"
-                                  />
-                                  <span>前 12 部自动设为推荐位（level=9）</span>
-                                </label>
-                              </div>
+                                  <div className="flex items-end pb-2">
+                                    <div className="flex items-center gap-2">
+                                      <Checkbox
+                                        id={`mark-level-${t.id}`}
+                                        checked={draft.collect.markLevel}
+                                        onCheckedChange={(checked) =>
+                                          setDraft({
+                                            ...draft,
+                                            collect: { ...draft.collect, markLevel: Boolean(checked) },
+                                          })
+                                        }
+                                      />
+                                      <Label htmlFor={`mark-level-${t.id}`} className="font-normal">
+                                        前 12 部设为推荐位（level=9）
+                                      </Label>
+                                    </div>
+                                  </div>
+                                </div>
+                              </>
                             ) : null}
 
-                            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-card-border pt-3">
-                              <label className="flex items-center gap-2 text-xs text-text-secondary">
-                                <input
-                                  type="checkbox"
+                            <Separator />
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                              <div className="flex items-center gap-2">
+                                <Checkbox
+                                  id={`enabled-${t.id}`}
                                   checked={Boolean(draft.enabled)}
-                                  onChange={(e) => setDraft({ ...draft, enabled: e.target.checked ? 1 : 0 })}
-                                  className="h-4 w-4 rounded border-card-border"
+                                  onCheckedChange={(checked) =>
+                                    setDraft({ ...draft, enabled: checked ? 1 : 0 })
+                                  }
                                 />
-                                <span>启用此定时任务</span>
-                              </label>
+                                <Label htmlFor={`enabled-${t.id}`} className="font-normal">
+                                  启用此定时任务
+                                </Label>
+                              </div>
 
                               <div className="flex items-center gap-2">
-                                <button
+                                <Button
                                   type="button"
+                                  variant="outline"
+                                  size="sm"
                                   onClick={() => {
                                     setEditingId(null);
                                     setDraft(null);
                                   }}
-                                  className="h-9 rounded-lg border border-card-border px-4 text-xs font-medium text-text-secondary hover:bg-card-surface-area"
                                 >
+                                  <X className="size-3.5" />
                                   取消
-                                </button>
-                                <button
+                                </Button>
+                                <Button
                                   type="button"
+                                  size="sm"
                                   disabled={busyId === t.id}
                                   onClick={saveEdit}
-                                  className="h-9 rounded-lg bg-primary-500 px-5 text-xs font-semibold text-white disabled:opacity-60"
                                 >
+                                  <Check className="size-3.5" />
                                   {busyId === t.id ? "保存中…" : "保存修改"}
-                                </button>
+                                </Button>
                               </div>
                             </div>
                           </div>
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     ) : null}
                   </Fragment>
                 );
               })
             )}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+        title="删除定时任务"
+        desc={`确定要删除定时任务「${deleteTarget?.name ?? ""}」吗？删除后无法恢复。`}
+        confirmText="删除"
+        destructive
+        isLoading={Boolean(deleteTarget && busyId === deleteTarget.id)}
+        handleConfirm={confirmRemove}
+      />
     </div>
   );
 }

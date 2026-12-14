@@ -2,6 +2,11 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Pause, Play, RotateCcw } from "lucide-react";
+import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 
 export default function CollectControls({
   running,
@@ -16,12 +21,10 @@ export default function CollectControls({
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState("");
-  const [msg, setMsg] = useState("");
+  const [confirmRestart, setConfirmRestart] = useState(false);
 
   async function call(action: "start" | "pause" | "restart") {
-    if (action === "restart" && !window.confirm("重新采集会从第 1 页开始，已有影片会自动去重。确定继续？")) return;
     setBusy(action);
-    setMsg("");
     try {
       const res = await fetch("/api/admin/collect-all", {
         method: "POST",
@@ -30,46 +33,58 @@ export default function CollectControls({
       });
       const data = await res.json();
       if (!res.ok || data.code === 0) throw new Error(data.msg || "操作失败");
-      setMsg(data.msg);
+      toast.success(data.msg || "操作已提交");
       setTimeout(() => router.refresh(), 1200);
     } catch (e) {
-      setMsg(e instanceof Error ? e.message : "操作失败");
+      toast.error(e instanceof Error ? e.message : "操作失败");
     } finally {
       setBusy("");
+      setConfirmRestart(false);
     }
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-3">
+    <div className="flex flex-wrap items-center gap-2">
       {!running ? (
-        <button
+        <Button
           type="button"
           disabled={Boolean(busy) || status === "done"}
           onClick={() => call("start")}
-          className="h-10 rounded-lg bg-primary-500 px-5 text-sm font-semibold text-white disabled:opacity-50"
         >
+          <Play className="size-4" />
           {busy === "start" ? "启动中…" : "继续采集"}
-        </button>
+        </Button>
       ) : (
-        <button
+        <Button
           type="button"
+          variant="destructive"
           disabled={Boolean(busy)}
           onClick={() => call("pause")}
-          className="h-10 rounded-lg bg-red-500 px-5 text-sm font-semibold text-white disabled:opacity-50"
         >
+          <Pause className="size-4" />
           {busy === "pause" ? "暂停中…" : "暂停采集"}
-        </button>
+        </Button>
       )}
-      <button
+      <Button
         type="button"
+        variant="outline"
         disabled={Boolean(busy) || running}
-        onClick={() => call("restart")}
-        className="h-10 rounded-lg border border-card-border px-5 text-sm text-text-secondary hover:bg-background-gray-primary disabled:opacity-50"
+        onClick={() => setConfirmRestart(true)}
       >
+        <RotateCcw className="size-4" />
         {busy === "restart" ? "启动中…" : "重新采集"}
-      </button>
-      {running && pid ? <span className="text-xs text-text-tertiary">进程 PID {pid}</span> : null}
-      {msg ? <span className="text-sm text-green-600">{msg}</span> : null}
+      </Button>
+      {running && pid ? <Badge variant="secondary">PID {pid}</Badge> : null}
+
+      <ConfirmDialog
+        open={confirmRestart}
+        onOpenChange={setConfirmRestart}
+        title="重新开始全量采集"
+        desc="重新采集会从第 1 页开始，已有影片会自动去重。确定继续吗？"
+        confirmText="继续重新采集"
+        isLoading={busy === "restart"}
+        handleConfirm={() => call("restart")}
+      />
     </div>
   );
 }

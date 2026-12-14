@@ -1,6 +1,9 @@
 import Link from "next/link";
+import { ArrowRight, Download } from "lucide-react";
 import { prisma } from "@/lib/db";
 import ImportForm from "@/components/admin/ImportForm";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "数据库" };
@@ -38,36 +41,58 @@ export default async function DatabasePage() {
   const dbName = dbUrl.replace(/^mysql:\/\/[^/]+\//, "").split("?")[0] || "-";
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-text-primary">数据库</h1>
-          <p className="mt-1 text-sm text-text-tertiary">
+          <h1 className="text-2xl font-bold tracking-tight">数据库</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
             MySQL {version[0]?.v || ""} · 数据库 {dbName} · 表前缀 mac_
           </p>
         </div>
-        <a href="/api/admin/export" className="h-9 rounded-lg bg-primary-500 px-4 text-sm font-medium leading-9 text-white hover:opacity-90">
-          导出 JSON 备份
-        </a>
+        <Button asChild>
+          <a href="/api/admin/export">
+            <Download className="size-4" />
+            导出 JSON 备份
+          </a>
+        </Button>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4 xl:grid-cols-6">
         {counts.map((c) => (
-          <div key={c.model} className="rounded-xl border border-card-border bg-card-surface-area p-4">
-            <p className="text-xl font-bold text-text-primary">{c.count}</p>
-            <p className="text-xs text-text-tertiary">{c.label}</p>
-          </div>
+          <Card key={c.model}>
+            <CardContent className="p-4">
+              <div className="text-2xl font-bold">{c.count.toLocaleString()}</div>
+              <p className="text-xs text-muted-foreground">{c.label}</p>
+            </CardContent>
+          </Card>
         ))}
       </div>
 
-      <div className="rounded-xl border border-card-border bg-card-surface-area p-5 text-sm leading-7 text-text-secondary">
-        <p><strong>数据库连接：</strong>{dbUrl.replace(/:\/\/([^:]+):[^@]*@/, "://$1:***@")}</p>
-        <p><strong>备份说明：</strong>导出文件为 JSON，包含除搜索缓存外的全部业务表，可用于迁移与审计。</p>
-        <p><strong>切换数据库：</strong>修改 <code>.env</code> 中的 DATABASE_URL 后执行 <code>npx prisma db push</code> 与 <code>npx prisma db seed</code>。</p>
-        <p>
-          <Link href="/admin/setting" className="text-primary-500">前往系统设置 →</Link>
-        </p>
-      </div>
+      <Card>
+        <CardHeader>
+          <CardTitle>连接与迁移说明</CardTitle>
+          <CardDescription>导出文件为 JSON，包含除搜索缓存外的全部业务表，可用于迁移与审计。</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-2 text-sm text-muted-foreground">
+          <p>
+            <strong className="text-foreground">数据库连接：</strong>
+            <code className="break-all">{dbUrl.replace(/:\/\/([^:]+):[^@]*@/, "://$1:***@")}</code>
+          </p>
+          <p>
+            <strong className="text-foreground">切换数据库：</strong>修改 <code>.env</code> 中的 DATABASE_URL 后执行{" "}
+            <code>npx prisma db push</code> 与 <code>npx prisma db seed</code>。
+          </p>
+          <div className="pt-2">
+            <Button variant="link" className="h-auto p-0" asChild>
+              <Link href="/admin/setting">
+                前往系统设置
+                <ArrowRight className="size-3.5" />
+              </Link>
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
       <ImportForm />
     </div>
   );

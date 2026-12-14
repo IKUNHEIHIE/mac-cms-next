@@ -2,11 +2,16 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { open } from "node:fs/promises";
 import path from "node:path";
+import { ArrowLeft, Info } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { getCollectState, isPidAlive } from "@/lib/collectRunner";
 import AutoRefresh from "@/components/admin/AutoRefresh";
 import CollectControls from "@/components/admin/CollectControls";
 import { fmtTime } from "@/lib/maccms";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "全量采集" };
@@ -34,7 +39,11 @@ async function tailLog(lines = 12, fileName = "collect-all.log") {
   }
 }
 
-export default async function CollectAllPage({ searchParams }: { searchParams: Promise<{ nodeId?: string }> }) {
+export default async function CollectAllPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ nodeId?: string }>;
+}) {
   const sp = await searchParams;
   const nodeId = Number(sp.nodeId) || undefined;
   const [stateRaw, vodCount, typeCount, logTail, node, collectNodes, nodeStateRows] = await Promise.all([
@@ -74,104 +83,135 @@ export default async function CollectAllPage({ searchParams }: { searchParams: P
   const etaMin = Math.ceil((remaining * interval) / 60000);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <AutoRefresh seconds={5} />
+
       {activeNodes.length > 1 ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-3 text-sm text-blue-700">
-          <strong>正在采集：</strong>
-          {activeNodes.map((item) => (
-            <Link key={item.id} href={`/admin/collect-all?nodeId=${item.id}`} className="rounded-md bg-white/70 px-2 py-1 font-medium">
-              {item.name}（{item.done}/{item.pages} 页）
-            </Link>
-          ))}
-        </div>
+        <Alert>
+          <Info className="size-4" />
+          <AlertTitle>正在采集中的节点</AlertTitle>
+          <AlertDescription className="mt-1 flex flex-wrap gap-2">
+            {activeNodes.map((item) => (
+              <Button key={item.id} variant="outline" size="sm" asChild>
+                <Link href={`/admin/collect-all?nodeId=${item.id}`}>
+                  {item.name}（{item.done}/{item.pages} 页）
+                </Link>
+              </Button>
+            ))}
+          </AlertDescription>
+        </Alert>
       ) : null}
+
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-text-primary">{node?.collectName || "量子资源站"} · 全量采集</h1>
-          <p className="mt-1 text-sm text-text-tertiary">
-            数据源 {node?.collectUrl || "lzizy.net"}，按页抓取（每页 20 条），单线程自适应限速并断点续采。当前影片 {vodCount} 部 / 分类 {typeCount} 个。
+          <h1 className="text-2xl font-bold tracking-tight">
+            {node?.collectName || "量子资源站"} · 全量采集
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            数据源 {node?.collectUrl || "lzizy.net"}，按页抓取（每页 20 条），单线程自适应限速并断点续采。当前影片 {vodCount.toLocaleString()} 部 / 分类 {typeCount} 个。
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="text-text-tertiary">采集节点：</span>
-          <Link href="/admin/collect-all" className={`rounded-md px-2 py-1 ${!nodeId ? "bg-primary-500 text-white" : "text-primary-500"}`}>量子资源</Link>
-          {collectNodes.filter((item) => item.collectId !== 1).map((item) => (
-            <Link key={item.collectId} href={`/admin/collect-all?nodeId=${item.collectId}`} className={`rounded-md px-2 py-1 ${nodeId === item.collectId ? "bg-primary-500 text-white" : "text-primary-500"}`}>
-              {item.collectName}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant={!nodeId ? "default" : "outline"} size="sm" asChild>
+            <Link href="/admin/collect-all">量子资源</Link>
+          </Button>
+          {collectNodes
+            .filter((item) => item.collectId !== 1)
+            .map((item) => (
+              <Button
+                key={item.collectId}
+                variant={nodeId === item.collectId ? "default" : "outline"}
+                size="sm"
+                asChild
+              >
+                <Link href={`/admin/collect-all?nodeId=${item.collectId}`}>{item.collectName}</Link>
+              </Button>
+            ))}
+          <Button variant="ghost" size="sm" asChild>
+            <Link href={nodeId ? "/admin/manage/collect" : "/admin/collect"}>
+              <ArrowLeft className="size-4" />
+              {nodeId ? "返回采集节点" : "返回添加采集节点"}
             </Link>
-          ))}
-          <Link href={nodeId ? "/admin/manage/collect" : "/admin/collect"} className="ml-2 h-9 rounded-lg border border-card-border px-4 leading-9 text-text-secondary hover:bg-background-gray-primary">
-            {nodeId ? "返回采集节点" : "返回添加采集节点"}
-          </Link>
+          </Button>
         </div>
       </div>
 
-      <div className="rounded-2xl border border-card-border bg-card-surface-area p-5">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <span
-            className={`rounded-full px-3 py-1 text-xs font-medium ${
-              status === "running"
-                ? "bg-blue-50 text-blue-600"
-                : status === "done"
-                  ? "bg-green-50 text-green-600"
-                  : "bg-gray-100 text-gray-500"
-            }`}
-          >
-            {STATUS[status] || status}
-          </span>
-          <span className="text-xs text-text-tertiary">
-            {state.updatedAt ? `最后更新 ${fmtTime(state.updatedAt, true)} · 每 15 秒自动刷新` : "尚无任务记录"}
+      <Card>
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
+          <div className="flex items-center gap-2">
+            <CardTitle>任务进度</CardTitle>
+            <Badge variant={status === "running" || status === "done" ? "default" : "secondary"}>
+              {STATUS[status] || status}
+            </Badge>
+          </div>
+          <CardDescription>
+            {state.updatedAt ? `最后更新 ${fmtTime(state.updatedAt, true)} · 每 5 秒自动刷新` : "尚无任务记录"}
             {running && state.pid ? ` · PID ${state.pid}` : ""}
-          </span>
-        </div>
-        <CollectControls running={running} status={state.status || ""} pid={state.pid} nodeId={nodeId} />
-        <div className="mt-4 h-3 w-full overflow-hidden rounded-full bg-background-gray-primary">
-          <div className="h-full rounded-full bg-primary-500 transition-all" style={{ width: `${pct}%` }} />
-        </div>
-        <div className="mt-2 flex flex-wrap justify-between gap-2 text-sm text-text-secondary">
-          <span>
-            {pagesDone} / {pagecount} 页（{pct.toFixed(1)}%）· 预计剩余约 {etaMin} 分钟
-          </span>
-          <span>当前间隔 {interval} ms</span>
-        </div>
-        <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-          <div className="rounded-xl bg-background-gray-primary p-3">
-            <p className="text-xl font-bold text-text-primary">{state.total || 164672}</p>
-            <p className="text-xs text-text-tertiary">资源站总条数</p>
-          </div>
-          <div className="rounded-xl bg-background-gray-primary p-3">
-            <p className="text-xl font-bold text-text-primary">{state.imported || 0}</p>
-            <p className="text-xs text-text-tertiary">本次入库</p>
-          </div>
-          <div className="rounded-xl bg-background-gray-primary p-3">
-            <p className="text-xl font-bold text-text-primary">{state.skipped || 0}</p>
-            <p className="text-xs text-text-tertiary">重复跳过</p>
-          </div>
-          <div className="rounded-xl bg-background-gray-primary p-3">
-            <p className="text-xl font-bold text-text-primary">{state.failedPages?.length || 0}</p>
-            <p className="text-xs text-text-tertiary">失败页</p>
-          </div>
-        </div>
-        {state.lastError ? <p className="mt-3 text-xs text-red-500">最近错误：{state.lastError}</p> : null}
-      </div>
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <CollectControls running={running} status={state.status || ""} pid={state.pid} nodeId={nodeId} />
 
-      <div className="rounded-2xl border border-card-border bg-card-surface-area p-5">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="font-semibold text-text-primary">采集日志</h2>
-          <span className="text-xs text-text-tertiary">最近 12 行</span>
-        </div>
-        <pre className="max-h-64 overflow-auto rounded-xl bg-[#0f1020] p-4 text-xs leading-6 text-gray-300">
-          {logTail || "暂无日志"}
-        </pre>
-      </div>
+          <div className="space-y-2">
+            <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
+              <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${pct}%` }} />
+            </div>
+            <div className="flex flex-wrap justify-between gap-2 text-sm text-muted-foreground">
+              <span>
+                {pagesDone} / {pagecount} 页（{pct.toFixed(1)}%）· 预计剩余约 {etaMin} 分钟
+              </span>
+              <span>当前间隔 {interval} ms</span>
+            </div>
+          </div>
 
-      <div className="rounded-xl border border-blue-100 bg-blue-50/60 p-4 text-sm leading-7 text-blue-700">
-        <strong>说明：</strong>
-        Web UI 可直接继续、暂停或重新采集；被限流时会自动冷却 60 秒并增大间隔，
-        进度与进程 PID 写入 <code>mac_setting.collect_all_state</code>。命令行仍可使用：
-        <code className="mx-1">npx tsx scripts/collect-all.ts</code>。
-      </div>
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+            <div className="rounded-lg border bg-muted/40 p-3">
+              <p className="text-xl font-bold">{(state.total || 164672).toLocaleString()}</p>
+              <p className="text-xs text-muted-foreground">资源站总条数</p>
+            </div>
+            <div className="rounded-lg border bg-muted/40 p-3">
+              <p className="text-xl font-bold">{(state.imported || 0).toLocaleString()}</p>
+              <p className="text-xs text-muted-foreground">本次入库</p>
+            </div>
+            <div className="rounded-lg border bg-muted/40 p-3">
+              <p className="text-xl font-bold">{(state.skipped || 0).toLocaleString()}</p>
+              <p className="text-xs text-muted-foreground">重复跳过</p>
+            </div>
+            <div className="rounded-lg border bg-muted/40 p-3">
+              <p className="text-xl font-bold">{state.failedPages?.length || 0}</p>
+              <p className="text-xs text-muted-foreground">失败页</p>
+            </div>
+          </div>
+
+          {state.lastError ? (
+            <Alert variant="destructive">
+              <AlertDescription>最近错误：{state.lastError}</AlertDescription>
+            </Alert>
+          ) : null}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between space-y-0">
+          <CardTitle>采集日志</CardTitle>
+          <CardDescription>最近 12 行</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <pre className="max-h-64 overflow-auto rounded-md border bg-muted/50 p-4 font-mono text-xs leading-6 text-foreground">
+            {logTail || "暂无日志"}
+          </pre>
+        </CardContent>
+      </Card>
+
+      <Alert>
+        <Info className="size-4" />
+        <AlertTitle>说明</AlertTitle>
+        <AlertDescription>
+          Web UI 可直接继续、暂停或重新采集；被限流时会自动冷却 60 秒并增大间隔，
+          进度与进程 PID 写入 <code>mac_setting.collect_all_state</code>。命令行仍可使用：
+          <code className="mx-1">npx tsx scripts/collect-all.ts</code>。
+        </AlertDescription>
+      </Alert>
     </div>
   );
 }

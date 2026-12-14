@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import Providers from "@/app/providers";
 import { ThemeProvider } from "next-themes";
-import { Toaster } from "sonner";
-import "@/app/globals.css";
+import Providers from "@/app/providers";
+import { Toaster } from "@/components/ui/sonner";
+import "@/app/admin/shadcn-admin.css";
 
 export const metadata: Metadata = {
   title: { default: "MAC CMS 管理后台", template: "%s | MAC CMS 管理后台" },
@@ -10,13 +10,13 @@ export const metadata: Metadata = {
 
 export default function AdminRootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <ThemeProvider attribute={["class", "data-theme"]} defaultTheme="light" enableSystem={false}>
+    <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
       <Providers>
-        <div className="h-screen overflow-hidden bg-background-gray-secondary_alt_2 text-text-primary">
+        <div className="min-h-svh w-full bg-background text-foreground antialiased">
           {children}
         </div>
       </Providers>
-      <Toaster />
+      <Toaster duration={4000} />
     </ThemeProvider>
   );
 }

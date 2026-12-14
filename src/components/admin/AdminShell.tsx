@@ -1,54 +1,66 @@
-"use client";
+'use client'
 
-import Header from "@/components/common/header";
-import Sidebar from "@/components/common/sidebar";
-import { SheetContent, SheetOverlay, SheetTitle } from "@/components/tailgrids/core/sheet";
-import { cn } from "@/utils/cn";
-import { useState } from "react";
+import Link from 'next/link'
+import { ExternalLink } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { AdminContextProvider } from '@/context/admin-path-provider'
+import { LayoutProvider } from '@/context/layout-provider'
+import { SearchProvider } from '@/context/search-provider'
+import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
+import { Button } from '@/components/ui/button'
+import { AppSidebar } from '@/components/layout/app-sidebar'
+import { Header } from '@/components/layout/header'
+import { Main } from '@/components/layout/main'
+import { ConfigDrawer } from '@/components/config-drawer'
+import { ProfileDropdown } from '@/components/profile-dropdown'
+import { Search } from '@/components/search'
+import { SkipToMain } from '@/components/skip-to-main'
+import { ThemeSwitch } from '@/components/theme-switch'
 
-export default function AdminShell({ children, adminPath = "/admin" }: { children: React.ReactNode; adminPath?: string }) {
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
-  const [isMobileSheetOpen, setIsMobileSheetOpen] = useState(false);
-  const toggleSidebar = () => setIsSidebarOpen((prev) => !prev);
-
+export default function AdminShell({
+  children,
+  adminPath = '/admin',
+  adminName = 'admin',
+  siteName = 'MAC CMS',
+}: {
+  children: React.ReactNode
+  adminPath?: string
+  adminName?: string
+  siteName?: string
+}) {
   return (
-    <div className="flex h-screen">
-      <aside
-        style={{
-          width: isSidebarOpen ? "270px" : "72px",
-          minWidth: isSidebarOpen ? "270px" : "72px",
-          transition: "width 300ms cubic-bezier(0.4,0,0.2,1), min-width 300ms cubic-bezier(0.4,0,0.2,1)",
-        }}
-        className="hidden shrink-0 overflow-hidden xl:block"
-      >
-        <Sidebar isSidebarOpen={isSidebarOpen} toggleSidebar={toggleSidebar} adminPath={adminPath} />
-      </aside>
-
-      <SheetOverlay isOpen={isMobileSheetOpen} onOpenChange={setIsMobileSheetOpen}>
-        <SheetContent
-          side="left"
-          showCloseButton={false}
-          className="w-67.5! max-w-67.5! border-r border-card-border bg-card-surface-area p-0"
-        >
-          <SheetTitle className="sr-only">Sidebar</SheetTitle>
-          <Sidebar
-            isSidebarOpen={true}
-            toggleSidebar={() => setIsMobileSheetOpen(false)}
-            onItemClick={() => setIsMobileSheetOpen(false)}
-            isMobileSheet
-            adminPath={adminPath}
-          />
-        </SheetContent>
-      </SheetOverlay>
-
-      <div className={cn("min-w-0 flex-1", isSidebarOpen ? "lg:p-4 xl:pr-4" : "lg:py-4 xl:px-4")}>
-        <div className="flex h-full flex-col overflow-hidden border-[0.5px] border-card-surface-border bg-card-surface-area lg:rounded-2xl lg:shadow-[0_3px_6px_-2px_rgba(0,0,0,0.02),0_1px_1px_0_rgba(0,0,0,0.04)]">
-          <Header onMenuClick={() => setIsMobileSheetOpen(true)} />
-          <main className="scrollbar-thin min-h-0 flex-1 overflow-y-auto">
-            <div className="mx-auto w-full max-w-384 p-5">{children}</div>
-          </main>
-        </div>
-      </div>
-    </div>
-  );
+    <AdminContextProvider adminPath={adminPath} adminName={adminName} siteName={siteName}>
+      <SearchProvider>
+        <LayoutProvider>
+          <SidebarProvider defaultOpen>
+            <SkipToMain />
+            <AppSidebar />
+            <SidebarInset
+              className={cn(
+                '@container/content',
+                'has-data-[layout=fixed]:h-svh',
+                'peer-data-[variant=inset]:has-data-[layout=fixed]:h-[calc(100svh-(var(--spacing)*4))]'
+              )}
+            >
+              <Header fixed>
+                <Search />
+                <div className='ms-auto flex items-center space-x-2'>
+                  <Button variant='ghost' size='sm' asChild className='hidden sm:inline-flex'>
+                    <Link href='/' target='_blank'>
+                      <ExternalLink className='size-4' />
+                      前台首页
+                    </Link>
+                  </Button>
+                  <ThemeSwitch />
+                  <ConfigDrawer />
+                  <ProfileDropdown />
+                </div>
+              </Header>
+              <Main>{children}</Main>
+            </SidebarInset>
+          </SidebarProvider>
+        </LayoutProvider>
+      </SearchProvider>
+    </AdminContextProvider>
+  )
 }

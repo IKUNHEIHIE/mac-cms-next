@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
 import { prisma } from "@/lib/db";
 import { getResource } from "@/lib/adminResources";
 import ResourceForm from "@/components/admin/ResourceForm";
 import CollectBindForm from "@/components/admin/CollectBindForm";
 import CollectPlayerUploader from "@/components/admin/CollectPlayerUploader";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
 
 export const dynamic = "force-dynamic";
 
@@ -36,21 +39,27 @@ export default async function ResourceEditPage({
     initial[f.key] = v === null || v === undefined ? "" : String(v);
   }
   return (
-    <div className="space-y-5">
-      <div className="flex items-center gap-3">
-        <Link href={`/admin/manage/${def.key}`} className="text-sm text-text-tertiary hover:text-primary-500">
-          ← 返回{def.label}列表
-        </Link>
-        <h1 className="text-xl font-bold text-text-primary">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button variant="outline" size="sm" asChild>
+          <Link href={`/admin/manage/${def.key}`}>
+            <ArrowLeft className="size-4" />
+            返回{def.label}列表
+          </Link>
+        </Button>
+        <h1 className="text-2xl font-bold tracking-tight">
           编辑{def.label} #{id}
         </h1>
       </div>
+
       <ResourceForm def={def} id={idNum} initial={initial} />
+
       {def.key === "collect" ? (
-        <div className="space-y-3 pt-2">
+        <div className="space-y-4 pt-2">
+          <Separator />
           <div>
-            <h2 className="text-lg font-bold text-text-primary">采集分类绑定</h2>
-            <p className="mt-1 text-sm text-text-tertiary">
+            <h2 className="text-lg font-semibold tracking-tight">采集分类绑定</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
               把资源站分类映射到本站分类；绑定按接口地址保存，同接口的所有节点共用。未绑定时沿用资源站原分类 ID。
             </p>
           </div>
@@ -60,10 +69,18 @@ export default async function ResourceEditPage({
               localTypes={localTypes}
               lockApi
               autoLoad
-              format={Number(row.collectType) === 1 ? "xml" : Number(row.collectType) === 2 ? "json" : "auto"}
+              format={
+                Number(row.collectType) === 1
+                  ? "xml"
+                  : Number(row.collectType) === 2
+                    ? "json"
+                    : "auto"
+              }
             />
           ) : (
-            <p className="text-sm text-text-tertiary">请先保存资源站接口地址，再配置分类绑定。</p>
+            <p className="text-sm text-muted-foreground">
+              请先保存资源站接口地址，再配置分类绑定。
+            </p>
           )}
           <CollectPlayerUploader
             collectId={idNum}

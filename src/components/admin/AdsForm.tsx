@@ -2,7 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import type { AdsConfig, AdSlotConfig } from "@/lib/extraSettings";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 
 const LABELS: Record<keyof AdsConfig, string> = {
   home: "首页横幅",
@@ -23,22 +28,27 @@ function SlotEditor({
 }) {
   const set = (k: keyof AdSlotConfig, v: string | number) => onChange({ ...value, [k]: v });
   return (
-    <div className="space-y-3 rounded-2xl border border-card-border bg-card-surface-area p-5">
-      <div className="flex items-center justify-between">
-        <h3 className="font-semibold text-text-primary">{name}</h3>
-        <label className="flex items-center gap-2 text-sm text-text-secondary">
-          <input type="checkbox" checked={Boolean(value.enabled)} onChange={(e) => set("enabled", e.target.checked ? 1 : 0)} className="h-4 w-4 accent-primary-500" />
-          启用
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between pb-3">
+        <CardTitle className="text-base">{name}</CardTitle>
+        <label className="flex items-center gap-2 text-sm text-muted-foreground">
+          <span>启用</span>
+          <Switch
+            checked={Boolean(value.enabled)}
+            onCheckedChange={(checked) => set("enabled", checked ? 1 : 0)}
+          />
         </label>
-      </div>
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-        <input value={value.title} onChange={(e) => set("title", e.target.value)} placeholder="标题（文字广告）" className="h-9 rounded-lg border border-card-border bg-background-gray-primary px-3 text-sm" />
-        <input value={value.sub} onChange={(e) => set("sub", e.target.value)} placeholder="副标题" className="h-9 rounded-lg border border-card-border bg-background-gray-primary px-3 text-sm" />
-        <input value={value.pic} onChange={(e) => set("pic", e.target.value)} placeholder="图片地址（填了图片则显示图片）" className="h-9 rounded-lg border border-card-border bg-background-gray-primary px-3 text-sm md:col-span-2" />
-        <input value={value.link} onChange={(e) => set("link", e.target.value)} placeholder="跳转链接，如 https://... 或 /vod/type/1" className="h-9 rounded-lg border border-card-border bg-background-gray-primary px-3 text-sm md:col-span-2" />
-        <input value={value.text} onChange={(e) => set("text", e.target.value)} placeholder="文字广告内容" className="h-9 rounded-lg border border-card-border bg-background-gray-primary px-3 text-sm md:col-span-2" />
-      </div>
-    </div>
+      </CardHeader>
+      <CardContent>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <Input value={value.title} onChange={(e) => set("title", e.target.value)} placeholder="标题（文字广告）" />
+          <Input value={value.sub} onChange={(e) => set("sub", e.target.value)} placeholder="副标题" />
+          <Input value={value.pic} onChange={(e) => set("pic", e.target.value)} placeholder="图片地址（填了图片则显示图片）" className="md:col-span-2" />
+          <Input value={value.link} onChange={(e) => set("link", e.target.value)} placeholder="跳转链接，如 https://... 或 /vod/type/1" className="md:col-span-2" />
+          <Input value={value.text} onChange={(e) => set("text", e.target.value)} placeholder="文字广告内容" className="md:col-span-2" />
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -63,10 +73,13 @@ export default function AdsForm({ ads }: { ads: AdsConfig }) {
       if (!res.ok || data.code === 0) throw new Error(data.msg || "保存失败");
       setOk(true);
       setMsg("广告设置已保存");
+      toast.success("广告设置已保存");
       router.refresh();
     } catch (err) {
       setOk(false);
-      setMsg(err instanceof Error ? err.message : "保存失败");
+      const text = err instanceof Error ? err.message : "保存失败";
+      setMsg(text);
+      toast.error(text);
     } finally {
       setBusy(false);
     }
@@ -78,10 +91,10 @@ export default function AdsForm({ ads }: { ads: AdsConfig }) {
         <SlotEditor key={key} name={LABELS[key]} value={state[key]} onChange={(v) => setState({ ...state, [key]: v })} />
       ))}
       <div className="flex items-center gap-4">
-        <button type="submit" disabled={busy} className="h-10 rounded-lg bg-primary-500 px-6 text-sm font-semibold text-white disabled:opacity-60">
+        <Button type="submit" disabled={busy}>
           {busy ? "保存中…" : "保存广告设置"}
-        </button>
-        {msg ? <span className={`text-sm ${ok ? "text-green-600" : "text-red-500"}`}>{msg}</span> : null}
+        </Button>
+        {msg ? <span className={`text-sm ${ok ? "text-emerald-600" : "text-destructive"}`}>{msg}</span> : null}
       </div>
     </form>
   );

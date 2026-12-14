@@ -2,6 +2,22 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+
+const NATIVE_SELECT_CLASS =
+  "flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs transition-[color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30";
 
 type Settings = {
   site: Record<string, unknown>;
@@ -119,39 +135,39 @@ export default function SettingsForm({ settings }: { settings: Settings }) {
   const [ok, setOk] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const input = (obj: Record<string, unknown>, setObj: (v: Record<string, unknown>) => void, f: FieldDef) => {
+  const renderControl = (obj: Record<string, unknown>, setObj: (v: Record<string, unknown>) => void, f: FieldDef) => {
     const v = obj[f.key];
     if (f.type === "select") {
       return (
         <select
           value={String(v ?? "")}
           onChange={(e) => setObj({ ...obj, [f.key]: e.target.value })}
-          className="h-10 w-full rounded-lg border border-card-border bg-background-gray-primary px-3 text-sm"
+          className={NATIVE_SELECT_CLASS}
         >
           {f.options?.map((o) => (
-            <option key={o.value} value={o.value}>{o.label}</option>
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
           ))}
         </select>
       );
     }
     if (f.type === "textarea") {
       return (
-        <textarea
+        <Textarea
           rows={3}
           value={String(v ?? "")}
           placeholder={f.placeholder}
           onChange={(e) => setObj({ ...obj, [f.key]: e.target.value })}
-          className="w-full rounded-lg border border-card-border bg-background-gray-primary px-3 py-2 text-sm"
         />
       );
     }
     return (
-      <input
+      <Input
         type={f.type === "number" ? "number" : "text"}
         value={String(v ?? "")}
         placeholder={f.placeholder}
         onChange={(e) => setObj({ ...obj, [f.key]: f.type === "number" ? Number(e.target.value) : e.target.value })}
-        className="h-10 w-full rounded-lg border border-card-border bg-background-gray-primary px-3 text-sm"
       />
     );
   };
@@ -186,15 +202,20 @@ export default function SettingsForm({ settings }: { settings: Settings }) {
       setOk(true);
       const nextPath = typeof data.site?.adminPath === "string" ? data.site.adminPath : null;
       if (nextPath && nextPath !== String(settings.site.adminPath || "/admin")) {
-        setMsg(`已保存，后台新地址：${nextPath}，即将跳转`);
+        const text = `已保存，后台新地址：${nextPath}，即将跳转`;
+        setMsg(text);
+        toast.success(text);
         setTimeout(() => window.location.assign(nextPath), 900);
         return;
       }
       setMsg("已保存，前台刷新后生效");
+      toast.success("系统设置已保存");
       router.refresh();
     } catch (err) {
       setOk(false);
-      setMsg(err instanceof Error ? err.message : "保存失败");
+      const text = err instanceof Error ? err.message : "保存失败";
+      setMsg(text);
+      toast.error(text);
     } finally {
       setBusy(false);
     }
@@ -202,97 +223,100 @@ export default function SettingsForm({ settings }: { settings: Settings }) {
 
   return (
     <form onSubmit={save} className="space-y-6">
-      <section className="rounded-2xl border border-card-border bg-card-surface-area p-5">
-        <h2 className="mb-4 font-semibold text-text-primary">站点设置</h2>
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {SITE_FIELDS.map((f) => (
-            <div key={f.key}>
-              <label className="mb-1.5 block text-sm text-text-secondary">{f.label}</label>
-              {input(site, setSite, f)}
-            </div>
-          ))}
-        </div>
-        <p className="mt-3 text-xs leading-6 text-text-tertiary">
-          后台访问路径使用 2–32 位字母、数字、下划线或短横线，例如 /my-admin；默认 /admin。修改后旧地址会自动跳转到新地址。
-        </p>
-        <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-5">
-          {SWITCHES.map((f) => (
-            <label key={f.key} className="flex items-center gap-2 rounded-lg border border-card-border px-3 py-2 text-sm text-text-secondary">
-              <input
-                type="checkbox"
-                checked={Number(site[f.key]) === 1}
-                onChange={(e) => setSite({ ...site, [f.key]: e.target.checked ? 1 : 0 })}
-                className="h-4 w-4 accent-primary-500"
-              />
-              {f.label}
-            </label>
-          ))}
-        </div>
-      </section>
+      <Card>
+        <CardHeader>
+          <CardTitle>站点设置</CardTitle>
+          <CardDescription>
+            后台访问路径使用 2–32 位字母、数字、下划线或短横线（如 /my-admin），修改后旧地址会自动跳转。
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {SITE_FIELDS.map((f) => (
+              <div key={f.key} className="grid gap-2">
+                <Label>{f.label}</Label>
+                {renderControl(site, setSite, f)}
+              </div>
+            ))}
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-5">
+            {SWITCHES.map((f) => (
+              <label key={f.key} className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2.5 text-sm">
+                <span>{f.label}</span>
+                <Switch
+                  checked={Number(site[f.key]) === 1}
+                  onCheckedChange={(checked) => setSite({ ...site, [f.key]: checked ? 1 : 0 })}
+                />
+              </label>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
 
-      <section className="rounded-2xl border border-card-border bg-card-surface-area p-5">
-        <h2 className="mb-4 font-semibold text-text-primary">前台主题（MXone V10.6）</h2>
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {THEME_FIELDS.map((f) => (
-            <div key={f.key}>
-              <label className="mb-1.5 block text-sm text-text-secondary">{f.label}</label>
-              {input(theme, setTheme, f)}
-            </div>
-          ))}
-          <div>
-            <label className="mb-1.5 block text-sm text-text-secondary">导航分类 ID（逗号分隔）</label>
-            <input
-              value={navIdsInput}
-              onChange={(e) => {
-                setNavIdsInput(e.target.value);
-                setTheme({ ...theme, navIds: parseIdList(e.target.value) });
-              }}
-              className="h-10 w-full rounded-lg border border-card-border bg-background-gray-primary px-3 text-sm"
-            />
-          </div>
-          <div>
-            <label className="mb-1.5 block text-sm text-text-secondary">首页分类 ID（逗号分隔）</label>
-            <input
-              value={homeIdsInput}
-              onChange={(e) => {
-                setHomeIdsInput(e.target.value);
-                setTheme({ ...theme, categoryHomeIds: parseIdList(e.target.value) });
-              }}
-              className="h-10 w-full rounded-lg border border-card-border bg-background-gray-primary px-3 text-sm"
-            />
-          </div>
-          <div>
-            <label className="mb-1.5 block text-sm text-text-secondary">播放按钮直达播放页</label>
-            <select
-              value={String(theme.playlink ?? 0)}
-              onChange={(e) => setTheme({ ...theme, playlink: Number(e.target.value) })}
-              className="h-10 w-full rounded-lg border border-card-border bg-background-gray-primary px-3 text-sm"
-            >
-              <option value="0">否（进入详情页）</option>
-              <option value="1">是（直接播放）</option>
-            </select>
-          </div>
-        </div>
-        <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-          {THEME_SWITCHES.map((f) => (
-            <label key={f.key} className="flex items-center gap-2 rounded-lg border border-card-border px-3 py-2 text-sm text-text-secondary">
-              <input
-                type="checkbox"
-                checked={Number(theme[f.key]) === 1}
-                onChange={(e) => setTheme({ ...theme, [f.key]: e.target.checked ? 1 : 0 })}
-                className="h-4 w-4 accent-primary-500"
+      <Card>
+        <CardHeader>
+          <CardTitle>前台主题（MXone V10.6）</CardTitle>
+          <CardDescription>配置前台外观模式、首页栏目展示和模块开关</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {THEME_FIELDS.map((f) => (
+              <div key={f.key} className="grid gap-2">
+                <Label>{f.label}</Label>
+                {renderControl(theme, setTheme, f)}
+              </div>
+            ))}
+            <div className="grid gap-2">
+              <Label>导航分类 ID（逗号分隔）</Label>
+              <Input
+                value={navIdsInput}
+                onChange={(e) => {
+                  setNavIdsInput(e.target.value);
+                  setTheme({ ...theme, navIds: parseIdList(e.target.value) });
+                }}
               />
-              {f.label}
-            </label>
-          ))}
-        </div>
-      </section>
+            </div>
+            <div className="grid gap-2">
+              <Label>首页分类 ID（逗号分隔）</Label>
+              <Input
+                value={homeIdsInput}
+                onChange={(e) => {
+                  setHomeIdsInput(e.target.value);
+                  setTheme({ ...theme, categoryHomeIds: parseIdList(e.target.value) });
+                }}
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label>播放按钮直达播放页</Label>
+              <select
+                value={String(theme.playlink ?? 0)}
+                onChange={(e) => setTheme({ ...theme, playlink: Number(e.target.value) })}
+                className={NATIVE_SELECT_CLASS}
+              >
+                <option value="0">否（进入详情页）</option>
+                <option value="1">是（直接播放）</option>
+              </select>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4">
+            {THEME_SWITCHES.map((f) => (
+              <label key={f.key} className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2.5 text-sm">
+                <span>{f.label}</span>
+                <Switch
+                  checked={Number(theme[f.key]) === 1}
+                  onCheckedChange={(checked) => setTheme({ ...theme, [f.key]: checked ? 1 : 0 })}
+                />
+              </label>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
 
       <div className="flex items-center gap-4">
-        <button type="submit" disabled={busy} className="h-10 rounded-lg bg-primary-500 px-6 text-sm font-semibold text-white disabled:opacity-60">
+        <Button type="submit" disabled={busy}>
           {busy ? "保存中…" : "保存设置"}
-        </button>
-        {msg ? <span className={`text-sm ${ok ? "text-green-600" : "text-red-500"}`}>{msg}</span> : null}
+        </Button>
+        {msg ? <span className={`text-sm ${ok ? "text-emerald-600" : "text-destructive"}`}>{msg}</span> : null}
       </div>
     </form>
   );
